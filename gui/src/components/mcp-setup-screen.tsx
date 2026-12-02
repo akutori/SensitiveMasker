@@ -23,15 +23,21 @@ export interface McpSetupScreenProps {
 // 1文を1行にして表示する(文の途中で折り返さず、文の切れ目で改行する)。JSXの本文は、改行が空白になり、日本語の
 // 文の間に空白が入るため、文は文字列の配列で持つ。
 const PURPOSE = "AIエージェントが実行したコマンドの出力を、機微情報をマスクしてから受け取れるようにします。";
-const WARNING = "登録すると、AIエージェントが、このPC上で任意のコマンドを実行できるようになります。";
+const WARNING = [
+  "登録すると、AIエージェントが、このPC上で任意のコマンド(削除や変更も含む)を実行できるようになります。",
+  "信頼できるAIエージェントにだけ、登録してください。",
+] as const;
 
 const NOTES: ReadonlyArray<ReadonlyArray<string>> = [
   [
     "マスクされるのは、コマンドの通常の出力だけです。",
-    "エラー出力はマスクされず、結果にも含まれませんが、クライアントのログなどに残る場合があります。",
+    "エラー出力はマスクされず、結果にも含まれませんが、AIエージェントのログなどに残る場合があります。",
   ],
-  ["マスクには、アクティブプロファイルが使われます。", "ツールの引数でプロファイルを指定した場合は、そちらが使われます。"],
+  ["マスクには、メイン画面で選んでいるプロファイルが使われます。", "AIエージェントが別のプロファイルを指定した場合は、そちらが使われます。"],
 ];
+
+const RELEASES_URL = "https://github.com/akutori/SensitiveMasker/releases/latest";
+const MANUAL_URL = "https://github.com/akutori/SensitiveMasker/blob/master/docs/mcp/README.md";
 
 const MESSAGES = {
   loadFailed: ["情報を取得できませんでした。", "アプリを再起動してください。"],
@@ -40,24 +46,24 @@ const MESSAGES = {
     "登録コマンドを表示できません。",
     "masker-mcp が、このアプリと同じ場所に見つからないためです。",
     "インストーラー版のアプリには、付属しています。",
-    "別に入手した masker-mcp を登録する手順は、docs/mcp/README.md をご覧ください。",
+    `別に入手した masker-mcp を登録する手順は、次をご覧ください。 ${MANUAL_URL}`,
   ],
   unsafePath: [
     "登録コマンドを表示できません。",
     "masker-mcp の場所に、コマンドへ安全に貼り付けられない文字(改行など)が含まれているためです。",
-    "docs/mcp/README.md の手順で、手動で登録してください。",
+    `次の手順で、手動で登録してください。 ${MANUAL_URL}`,
   ],
-  ephemeralLocation: [
-    "AppImageで起動しているため、登録コマンドを表示していません。",
-    "AppImageは、起動のたびに実行ファイルの場所が変わり、登録しても次回の起動で使えなくなるためです。",
-    "代わりに、次の手順で登録できます。",
+  ephemeralLocationHead: ["AppImageで起動しているため、ここからは登録できません。", "次の手順で、登録できます。"],
+  ephemeralLocationTail: [
+    "※ masker-mcp と masker は、必ず同じ場所に置いてください(masker-mcp は、同じ場所の masker を使います)。",
+    "理由: AppImageは、起動のたびに実行ファイルの場所が変わり、登録しても次回の起動で使えなくなるためです。",
   ],
 } as const;
 
 const EPHEMERAL_LOCATION_STEPS = [
-  "GitHub Releasesから、masker-mcp-cli と masker-cli(単独の実行ファイル)をダウンロードします。",
-  "変わらない場所に、masker-mcp と masker という名前で並べて置きます。masker-mcp は、同じ場所の masker を使います。",
-  "masker-mcp の場所(絶対パス)を、クライアントに登録します。登録方法は、docs/mcp/README.md をご覧ください。",
+  `次のページから、masker-mcp-cli と masker-cli(単独の実行ファイル)をダウンロードします。 ${RELEASES_URL}`,
+  "ホームフォルダの中などに、専用のフォルダを作ります。ダウンロードした2つを、そこへ置き、ファイル名を masker-mcp と masker に変えます。",
+  `置いた masker-mcp の場所(フォルダの名前を含む、完全なパス)を、AIエージェントに登録します。登録のしかたは、次をご覧ください。 ${MANUAL_URL}`,
 ] as const;
 
 function Lines({ lines }: { lines: ReadonlyArray<string> }) {
@@ -74,7 +80,7 @@ function Lines({ lines }: { lines: ReadonlyArray<string> }) {
 
 function shellName(info: McpSetupInfo | null): string {
   if (!info) return "ターミナル";
-  return info.os === "windows" ? "PowerShell 7(pwsh)" : "ターミナル(sh・bash・zsh)";
+  return info.os === "windows" ? "PowerShell 7(pwsh)" : "ターミナル(bash・zsh など)";
 }
 
 // 登録コマンドを表示できるかどうか。表示できないとき(取得中・失敗・AppImage・実行ファイルが無い・埋め込めないパス)は、
@@ -99,7 +105,9 @@ export function McpSetupScreen({ info, loadFailed, client, onClientChange, onCop
 
       <div className="mt-4 space-y-1 text-sm">
         <p>{PURPOSE}</p>
-        <p className="font-bold">{WARNING}</p>
+        <p className="font-bold">
+          <Lines lines={WARNING} />
+        </p>
       </div>
 
       {command !== null && (
@@ -110,7 +118,7 @@ export function McpSetupScreen({ info, loadFailed, client, onClientChange, onCop
           <ol className="mt-1 list-decimal space-y-2 pl-5 text-sm">
             <li>
               <div className="flex flex-wrap items-center gap-2">
-                <label htmlFor={`${id}-client`}>登録先のアプリを選びます。</label>
+                <label htmlFor={`${id}-client`}>お使いのAIエージェントを選びます。</label>
                 <Select value={client} onValueChange={(value) => onClientChange(value as McpClient)}>
                   <SelectTrigger id={`${id}-client`} className="w-64">
                     <SelectValue />
@@ -124,11 +132,16 @@ export function McpSetupScreen({ info, loadFailed, client, onClientChange, onCop
                   </SelectContent>
                 </Select>
               </div>
+              <p className="mt-1 text-xs text-muted-foreground" data-testid="mcp-scope-note">
+                {MCP_CLIENT_SCOPE_NOTES[client]}
+              </p>
             </li>
             <li>下に表示された登録コマンドを、コピーします。</li>
-            <li>{shellName(info)}に貼り付けて、実行します。</li>
+            <li>{shellName(info)}に貼り付けて、Enterキーを押します。</li>
           </ol>
-          <p className="mt-2 text-sm">コマンドを実行するまで、設定は変わりません。</p>
+          <p className="mt-2 text-sm">
+            <Lines lines={["コマンドを実行すると、登録されます。", "実行するまでは、設定は何も変わりません。"]} />
+          </p>
         </section>
       )}
 
@@ -139,12 +152,13 @@ export function McpSetupScreen({ info, loadFailed, client, onClientChange, onCop
         <CommandArea info={info} loadFailed={loadFailed} command={command} onCopy={onCopy} />
       </section>
 
-      <section className="mt-5" aria-labelledby={`${id}-status-heading`}>
-        <h2 id={`${id}-status-heading`} className="text-sm font-bold">
-          実行ファイルの場所
-        </h2>
-        <StatusList info={info} loadFailed={loadFailed} />
-      </section>
+      {/* 登録コマンドに、場所が入っている。通常は見なくてよいため、折りたたむ。AppImageでは、場所が登録に使えないため、出さない。 */}
+      {!info?.ephemeralLocation && (
+        <details className="mt-5">
+          <summary className="cursor-pointer text-sm font-bold">実行ファイルの場所(通常は、確認しなくても大丈夫です)</summary>
+          <StatusList info={info} loadFailed={loadFailed} />
+        </details>
+      )}
 
       <section className="mt-5" aria-labelledby={`${id}-notes-heading`}>
         <h2 id={`${id}-notes-heading`} className="text-sm font-bold">
@@ -156,7 +170,6 @@ export function McpSetupScreen({ info, loadFailed, client, onClientChange, onCop
               <Lines lines={lines} />
             </li>
           ))}
-          {command !== null && <li data-testid="mcp-scope-note">{MCP_CLIENT_SCOPE_NOTES[client]}</li>}
         </ul>
       </section>
     </div>
@@ -187,12 +200,15 @@ function CommandArea({
   if (info.ephemeralLocation) {
     return (
       <Notice>
-        <Lines lines={MESSAGES.ephemeralLocation} />
+        <Lines lines={MESSAGES.ephemeralLocationHead} />
         <ol className="mt-1 list-decimal space-y-1 pl-5">
           {EPHEMERAL_LOCATION_STEPS.map((step) => (
             <li key={step}>{step}</li>
           ))}
         </ol>
+        <div className="mt-1">
+          <Lines lines={MESSAGES.ephemeralLocationTail} />
+        </div>
       </Notice>
     );
   }
@@ -245,7 +261,7 @@ function Notice({ children, role }: { children: ReactNode; role?: "status" | "al
   return (
     <div
       role={role}
-      className="mt-1 rounded-md border border-border bg-muted px-3 py-2 text-sm text-foreground"
+      className="mt-1 rounded-md border border-border bg-muted px-3 py-2 text-sm text-foreground [overflow-wrap:anywhere]"
       data-testid="mcp-command-notice"
     >
       {children}

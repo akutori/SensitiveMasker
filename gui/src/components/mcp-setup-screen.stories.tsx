@@ -51,7 +51,11 @@ export const ClaudeCodeOnLinux: Story = {
     );
     await expect(canvas.getByTestId("mcp-scope-note")).toHaveTextContent("ユーザー全体");
     await expect(canvas.getByTestId("mcp-masker-mcp-status")).toHaveTextContent("/usr/bin/masker-mcp");
-    await expect(canvas.getByText("ターミナル(sh・bash・zsh)に貼り付けて、実行します。")).toBeInTheDocument();
+    // リスク(削除や変更も含む任意のコマンド)を、太字の警告として、登録の手順より前に出す。
+    const warning = canvas.getByText(/削除や変更も含む/).closest("p") as HTMLElement;
+    await expect(warning).toHaveTextContent("信頼できるAIエージェントにだけ、登録してください。");
+    await expect(warning.compareDocumentPosition(canvas.getByRole("heading", { name: "登録の手順" })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await expect(canvas.getByText("ターミナル(bash・zsh など)に貼り付けて、Enterキーを押します。")).toBeInTheDocument();
   },
 };
 
@@ -62,12 +66,12 @@ export const SwitchClient: Story = {
   play: async ({ canvas }) => {
     const command = await canvas.findByTestId("mcp-register-command");
 
-    await userEvent.click(canvas.getByRole("combobox", { name: "登録先のアプリを選びます。" }));
+    await userEvent.click(canvas.getByRole("combobox", { name: "お使いのAIエージェントを選びます。" }));
     await userEvent.click(await within(document.body).findByRole("option", { name: "Codex" }));
     await expect(command).toHaveTextContent("codex mcp add masker-mcp -- /usr/bin/masker-mcp");
     await expect(canvas.getByTestId("mcp-scope-note")).toHaveTextContent("~/.codex/config.toml");
 
-    await userEvent.click(canvas.getByRole("combobox", { name: "登録先のアプリを選びます。" }));
+    await userEvent.click(canvas.getByRole("combobox", { name: "お使いのAIエージェントを選びます。" }));
     await userEvent.click(await within(document.body).findByRole("option", { name: "VS Code" }));
     await expect(command).toHaveTextContent(`code --add-mcp '{"name":"masker-mcp","command":"/usr/bin/masker-mcp"}'`);
     await expect(canvas.getByTestId("mcp-scope-note")).toHaveTextContent("ユーザープロファイル");
@@ -81,7 +85,7 @@ export const WindowsWithSpaces: Story = {
     await expect(await canvas.findByTestId("mcp-register-command")).toHaveTextContent(
       "claude mcp add --scope user masker-mcp -- 'C:\\Program Files\\SensitiveMasker\\masker-mcp.exe'"
     );
-    await expect(canvas.getByText("PowerShell 7(pwsh)に貼り付けて、実行します。")).toBeInTheDocument();
+    await expect(canvas.getByText("PowerShell 7(pwsh)に貼り付けて、Enterキーを押します。")).toBeInTheDocument();
   },
 };
 
@@ -130,6 +134,9 @@ export const AppImageLocation: Story = {
     await expect(notice).toHaveTextContent("masker-mcp-cli と masker-cli");
     await expect(canvas.queryByRole("heading", { name: "登録の手順" })).not.toBeInTheDocument();
     await expect(canvas.queryByRole("combobox")).not.toBeInTheDocument();
+    // 登録に使えない場所を、「実行ファイルの場所」として見せない(見せると、その場所で登録してしまう)。
+    await expect(canvas.queryByTestId("mcp-masker-mcp-status")).not.toBeInTheDocument();
+    await expect(notice).toHaveTextContent("ここからは登録できません");
     await expect(canvas.queryByTestId("mcp-register-command")).not.toBeInTheDocument();
     await expect(canvas.queryByRole("button", { name: "コマンドをコピー" })).not.toBeInTheDocument();
   },
