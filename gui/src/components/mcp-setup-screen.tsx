@@ -31,7 +31,9 @@ const MESSAGES = {
   loading: "読み込み中…",
   ephemeralLocation:
     "AppImageは、起動のたびに実行ファイルの場所が変わるため、この場所を登録しても、次回の起動で使えなくなります。" +
-    "登録するには、GitHub Releasesの masker-mcp-cli(単独の実行ファイル)をダウンロードして、固定の場所に置き、その絶対パスを登録してください。",
+    "登録するには、GitHub Releasesの masker-mcp-cli と masker-cli(いずれも単独の実行ファイル)をダウンロードし、" +
+    "固定の場所に、masker-mcp と masker という名前で並べて置いてから、masker-mcp の絶対パスを登録してください" +
+    "(masker-mcp は、同じ場所かPATHの masker を使います)。",
   missing:
     "このアプリと同じ場所に、masker-mcp が見つかりません。GUIインストーラー版には同梱されています。" +
     "個別に用意した masker-mcp を登録する手順は、docs/mcp/README.md を参照してください。",
