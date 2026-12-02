@@ -21,6 +21,7 @@ fn main() {
     tauri_build::try_build(
         tauri_build::Attributes::new().windows_attributes(windows_attributes).app_manifest(tauri_build::AppManifest::new().commands(&[
             "get_app_version",
+            "get_mcp_setup_info",
             "mask_text",
             "clear_mappings",
             "is_store_initialized",

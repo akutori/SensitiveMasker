@@ -20,6 +20,7 @@ export interface MainScreenProps {
   onActiveProfileIdChange: (id: string) => void;
   onOpenProfileList: () => void;
   onImport: () => void;
+  onOpenMcpSetup: () => void;
   onReload: () => void;
   onNewProfile: () => void;
   onEditProfile: () => void;
@@ -42,6 +43,7 @@ export function MainScreen({
   onActiveProfileIdChange,
   onOpenProfileList,
   onImport,
+  onOpenMcpSetup,
   onReload,
   onNewProfile,
   onEditProfile,
@@ -113,6 +115,10 @@ export function MainScreen({
         </Button>
         <Button variant="outline" onClick={onEditProfile} disabled={!hasProfiles}>
           プロファイルを編集
+        </Button>
+        <div className="flex-1" />
+        <Button variant="outline" onClick={onOpenMcpSetup}>
+          MCP連携
         </Button>
       </div>
 

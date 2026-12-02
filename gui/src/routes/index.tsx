@@ -240,6 +240,7 @@ function MainRoute() {
         activeProfileId={activeProfileId}
         onActiveProfileIdChange={(id) => appState.setActiveProfileId(id)}
         onOpenProfileList={() => navigate({ to: "/profiles" })}
+        onOpenMcpSetup={() => navigate({ to: "/mcp" })}
         onImport={async () => {
           const path = await openFileDialog({ multiple: false, filters: SMX_FILE_FILTERS });
           if (!path || Array.isArray(path)) return;
