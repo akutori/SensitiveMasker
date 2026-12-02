@@ -45,6 +45,8 @@ Claude Codeの場合はCLIから登録できる。
 claude mcp add masker-mcp -- /absolute/path/to/masker-mcp
 ```
 
+この形は、Claude Codeの既定のスコープ(そのプロジェクトのみ)に登録される。すべてのプロジェクトで使うには、`claude mcp add --scope user masker-mcp -- /absolute/path/to/masker-mcp`と書く(GUIの「MCP連携」画面が表示するコマンドは、こちら)。
+
 ## 制約
 
 プロファイル・ルールの作成/編集/削除はできない(CLI/GUIから行う)。`masking-core`/`profile-store`に依存しない設計のため、これらの操作を追加するにはCLIのサブコマンド(`masker profile ...`)を新たにサブプロセスとして呼び出す形になる。

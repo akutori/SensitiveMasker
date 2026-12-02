@@ -92,7 +92,7 @@ export function McpSetupScreen({ info, loadFailed, client, onClientChange, onCop
         </h2>
         <ul className="mt-1 list-disc space-y-1 pl-5 text-sm">
           <li>登録すると、AIエージェントが run_masked_command で、任意のシェルコマンドを実行できるようになります。</li>
-          <li>マスクされるのは、コマンドの標準出力だけです。標準エラー出力は、マスクの対象外で、結果にも含まれません。</li>
+          <li>マスクされるのは、コマンドの標準出力だけです。標準エラー出力は、マスクの対象外です。結果には含まれませんが、クライアントのログなどに残る場合があります。</li>
           <li>マスクには、アクティブプロファイルが使われます(ツールの引数でプロファイルを指定した場合は、そちら)。</li>
           <li data-testid="mcp-scope-note">{MCP_CLIENT_SCOPE_NOTES[client]}</li>
         </ul>
