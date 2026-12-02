@@ -13,8 +13,12 @@ pub(crate) const MAIN_WINDOW_LABEL: &str = "main";
 /// メインウィンドウをトレイへ格納したことを、画面(WebView)へ知らせるイベント。フロントエンドの
 /// `onMainWindowHiddenToTray`(src/lib/profile-ipc.ts)と同じ名前にする。
 const MAIN_WINDOW_HIDDEN_EVENT: &str = "main-window-hidden-to-tray";
+/// 「MCP連携」画面を開くことを、画面(WebView)へ知らせるイベント。フロントエンドの
+/// `onOpenMcpSetup`(src/lib/mcp-setup-ipc.ts)と同じ名前にする。
+const OPEN_MCP_SETUP_EVENT: &str = "open-mcp-setup";
 const TRAY_ID: &str = "main-tray";
 const OPEN_ID: &str = "open";
+const OPEN_MCP_SETUP_ID: &str = "open_mcp_setup";
 const QUIT_ID: &str = "quit";
 const MASK_CLIPBOARD_ID: &str = "mask_clipboard";
 const TOGGLE_AUTOSTART_ID: &str = "toggle_autostart";
@@ -114,6 +118,7 @@ fn build_menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         .text(OPEN_ID, "開く")
         .text(MASK_CLIPBOARD_ID, "クリップボードをマスク")
         .item(&profile_submenu)
+        .text(OPEN_MCP_SETUP_ID, "MCP連携")
         .item(&autostart_item)
         .item(&allow_multiple_instances_item)
         .separator()
@@ -137,6 +142,7 @@ fn handle_menu_event<R: Runtime>(app: &AppHandle<R>, event: MenuEvent) {
     }
     match id {
         OPEN_ID => show_main_window(app),
+        OPEN_MCP_SETUP_ID => open_mcp_setup(app),
         QUIT_ID => {
             // JS側のクリップボード自動クリアタイマーはプロセス終了と共に消えるため、
             // コピー直後に終了されると保留中のクリアが実行されないままパスフレーズが
@@ -256,6 +262,12 @@ fn notify<R: Runtime>(app: &AppHandle<R>, message: &str) {
     let _ = app.notification().builder().title("SensitiveMasker").body(message).show();
 }
 
+/// メインウィンドウを前面に出し、「MCP連携」画面を開くよう、画面へ知らせる(画面の遷移は、フロントエンドが行う)。
+fn open_mcp_setup<R: Runtime>(app: &AppHandle<R>) {
+    show_main_window(app);
+    let _ = app.emit_to(MAIN_WINDOW_LABEL, OPEN_MCP_SETUP_EVENT, ());
+}
+
 /// lib.rs::runがsingle-instanceプラグインのコールバック(2つ目のプロセス起動を検知した時)からも呼ぶ。
 pub(crate) fn show_main_window<R: Runtime>(app: &AppHandle<R>) {
     let Some(window) = app.get_webview_window(MAIN_WINDOW_LABEL) else {
@@ -339,6 +351,37 @@ mod tests {
         hide_to_tray(&window);
 
         assert_eq!(notified.load(Ordering::SeqCst), 1, "格納したことが、ちょうど1回、知らされるはず");
+    }
+
+    // 画面の遷移は、フロントエンドが行う。Rust側は、メインウィンドウ宛てに、ちょうど1回、知らせる(他のウィンドウ宛てなら、届かない)。
+    #[test]
+    fn opening_the_mcp_setup_notifies_the_main_window() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        use std::sync::Arc;
+        use tauri::Listener;
+
+        let app = tauri::test::mock_builder()
+            .build(tauri::test::mock_context(tauri::test::noop_assets()))
+            .expect("MockRuntimeのアプリを組み立てられるはず");
+        let webview = tauri::WebviewWindowBuilder::new(&app, MAIN_WINDOW_LABEL, Default::default())
+            .build()
+            .expect("MockRuntimeのウィンドウを作れるはず");
+        let notified = Arc::new(AtomicUsize::new(0));
+        let seen = notified.clone();
+        webview.listen(OPEN_MCP_SETUP_EVENT, move |_| {
+            seen.fetch_add(1, Ordering::SeqCst);
+        });
+
+        open_mcp_setup(app.handle());
+
+        assert_eq!(notified.load(Ordering::SeqCst), 1);
+    }
+
+    // イベント名は、フロントエンド(src/lib/mcp-setup-ipc.tsのonOpenMcpSetup。その名前は、mcp-setup-ipc.test.tsが固定する)と
+    // 同じ文字列でなければ、トレイからの操作が画面へ届かない。
+    #[test]
+    fn the_open_mcp_setup_event_name_is_the_one_the_frontend_listens_to() {
+        assert_eq!(OPEN_MCP_SETUP_EVENT, "open-mcp-setup");
     }
 
     // イベント名は、フロントエンド(src/lib/profile-ipc.tsのonMainWindowHiddenToTray。その名前は、profile-ipc.test.tsが固定する)と
