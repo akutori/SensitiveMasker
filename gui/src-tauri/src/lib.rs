@@ -4,6 +4,7 @@ mod env_import;
 mod export_import;
 mod instance_settings;
 mod masking;
+mod mcp_setup;
 mod profiles;
 mod text_file_io;
 mod tray;
@@ -86,6 +87,7 @@ pub fn run() {
     builder
         .invoke_handler(tauri::generate_handler![
             app_info::get_app_version,
+            mcp_setup::get_mcp_setup_info,
             masking::mask_text,
             masking::clear_mappings,
             profiles::is_store_initialized,

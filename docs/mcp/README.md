@@ -23,6 +23,8 @@
 
 ## セットアップ
 
+GUIの「MCP連携」画面(メイン画面のボタン、またはトレイメニューから開く。詳細は[docs/gui/README.md](../gui/README.md#mcp連携画面))で、Claude Code・Codex・VS Codeへの登録コマンドを、`masker-mcp`の絶対パス入りで表示・コピーできる。以下は、GUIを使わずに手動で登録する場合の手順。
+
 MCPクライアントの設定に`masker-mcp`実行ファイルの絶対パスを登録する。`masker`実行ファイル自体は、`masker-mcp`と同じディレクトリに置くか、PATHに追加しておく必要がある(検索は`masker-mcp`自身と同じディレクトリ→PATHの順。GUIインストーラー同梱の場合は同じディレクトリに配置されるため追加の設定は不要。個別ダウンロードの場合は[README.mdのPATH追加手順](../../README.md#cliをターミナルから呼べるようにするpathへの追加)を参照)。
 
 設定例(多くのMCPクライアントに共通する`mcpServers`形式):

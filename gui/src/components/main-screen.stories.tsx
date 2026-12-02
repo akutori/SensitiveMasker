@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
 import { Toaster } from "@/components/ui/sonner";
 import { notifyZeroMatchRules } from "@/lib/zero-match-notice";
 import { MainScreen, type ProfileOption } from "./main-screen";
@@ -52,6 +52,7 @@ function DemoScreen(props: { initialProfiles: ProfileOption[]; zeroMatchRuleName
         onActiveProfileIdChange={setActiveProfileId}
         onOpenProfileList={() => console.log("open profile list")}
         onImport={() => console.log("import")}
+        onOpenMcpSetup={() => console.log("open mcp setup")}
         onReload={() => console.log("reload")}
         onNewProfile={() => console.log("new profile")}
         onEditProfile={() => console.log("edit profile")}
@@ -85,6 +86,7 @@ export const Default: Story = {
     onActiveProfileIdChange: () => {},
     onOpenProfileList: () => {},
     onImport: () => {},
+    onOpenMcpSetup: () => {},
     onReload: () => {},
     onNewProfile: () => {},
     onEditProfile: () => {},
@@ -109,6 +111,15 @@ export const NoProfiles: Story = {
     statusText: "アクティブプロファイル: なし",
   },
   render: () => <DemoScreen initialProfiles={[]} />,
+};
+
+// 「MCP連携」ボタンは、MCP連携画面を開く操作を呼ぶ。
+export const OpenMcpSetup: Story = {
+  args: { ...Default.args, onOpenMcpSetup: fn() },
+  play: async ({ args, canvas }) => {
+    await userEvent.click(await canvas.findByRole("button", { name: "MCP連携" }));
+    await expect(args.onOpenMcpSetup).toHaveBeenCalledTimes(1);
+  },
 };
 
 // バージョンは、見出し「SensitiveMasker」の横に、小さく「v」付きで出る(見出し自体の文字列は変わらない)。
