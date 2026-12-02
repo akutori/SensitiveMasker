@@ -8,6 +8,7 @@ import {
   type McpClient,
 } from "@/lib/mcp-register-command";
 import type { McpSetupInfo } from "@/lib/mcp-setup-ipc";
+import { MCP_MANUAL_URL, RELEASES_URL } from "@/lib/project-links";
 
 export interface McpSetupScreenProps {
   /** 取得中はnull。 */
@@ -36,9 +37,6 @@ const NOTES: ReadonlyArray<ReadonlyArray<string>> = [
   ["マスクには、メイン画面で選んでいるプロファイルが使われます。", "AIエージェントが別のプロファイルを指定した場合は、そちらが使われます。"],
 ];
 
-const RELEASES_URL = "https://github.com/akutori/SensitiveMasker/releases/latest";
-const MANUAL_URL = "https://github.com/akutori/SensitiveMasker/blob/master/docs/mcp/README.md";
-
 const MESSAGES = {
   loadFailed: ["情報を取得できませんでした。", "アプリを再起動してください。"],
   loading: ["読み込み中…"],
@@ -46,24 +44,20 @@ const MESSAGES = {
     "登録コマンドを表示できません。",
     "masker-mcp が、このアプリと同じ場所に見つからないためです。",
     "インストーラー版のアプリには、付属しています。",
-    `別に入手した masker-mcp を登録する手順は、次をご覧ください。 ${MANUAL_URL}`,
+    `別に入手した masker-mcp を登録する手順は、次をご覧ください。 ${MCP_MANUAL_URL}`,
   ],
   unsafePath: [
     "登録コマンドを表示できません。",
     "masker-mcp の場所に、コマンドへ安全に貼り付けられない文字(改行など)が含まれているためです。",
-    `次の手順で、手動で登録してください。 ${MANUAL_URL}`,
+    `次の手順で、手動で登録してください。 ${MCP_MANUAL_URL}`,
   ],
   ephemeralLocationHead: ["AppImageで起動しているため、ここからは登録できません。", "次の手順で、登録できます。"],
-  ephemeralLocationTail: [
-    "※ masker-mcp と masker は、必ず同じ場所に置いてください(masker-mcp は、同じ場所の masker を使います)。",
-    "理由: AppImageは、起動のたびに実行ファイルの場所が変わり、登録しても次回の起動で使えなくなるためです。",
-  ],
 } as const;
 
 const EPHEMERAL_LOCATION_STEPS = [
-  `次のページから、masker-mcp-cli と masker-cli(単独の実行ファイル)をダウンロードします。 ${RELEASES_URL}`,
-  "ホームフォルダの中などに、専用のフォルダを作ります。ダウンロードした2つを、そこへ置き、ファイル名を masker-mcp と masker に変えます。",
-  `置いた masker-mcp の場所(フォルダの名前を含む、完全なパス)を、AIエージェントに登録します。登録のしかたは、次をご覧ください。 ${MANUAL_URL}`,
+  `次のページから、masker-mcp-cli と masker-cli をダウンロードします。 ${RELEASES_URL}`,
+  "同じフォルダに置き、ファイル名を masker-mcp と masker に変えます。",
+  `置いた masker-mcp の場所を、AIエージェントに登録します。登録のしかた: ${MCP_MANUAL_URL}`,
 ] as const;
 
 function Lines({ lines }: { lines: ReadonlyArray<string> }) {
@@ -206,9 +200,6 @@ function CommandArea({
             <li key={step}>{step}</li>
           ))}
         </ol>
-        <div className="mt-1">
-          <Lines lines={MESSAGES.ephemeralLocationTail} />
-        </div>
       </Notice>
     );
   }
