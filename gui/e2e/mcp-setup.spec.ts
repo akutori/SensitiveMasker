@@ -77,7 +77,7 @@ describe("MCP連携画面", () => {
     await completeInitialSetup();
     await openMcpSetupFromMainScreen();
 
-    await (await $("button=コピー")).click();
+    await (await $("button=コマンドをコピー")).click();
     await $("div*=登録コマンドをコピーしました").waitForExist({ timeout: 10000 });
 
     await backToMainScreen();

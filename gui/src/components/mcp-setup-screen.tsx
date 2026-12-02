@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
@@ -20,30 +20,73 @@ export interface McpSetupScreenProps {
   onClose: () => void;
 }
 
-// JSXの本文は、改行が空白になる。日本語の文の間に空白が入らないよう、1つの文字列として持つ。
-const INTRO =
-  "AIエージェント(MCPクライアント)から、機微情報をマスクしたコマンドの出力を使えるようにします。" +
-  "下のコマンドをターミナルで実行すると、このアプリに同梱の masker-mcp が、クライアントに登録されます。" +
-  "このアプリは、登録の操作を代わりには行いません。";
+// 1文を1行にして表示する(文の途中で折り返さず、文の切れ目で改行する)。JSXの本文は、改行が空白になり、日本語の
+// 文の間に空白が入るため、文は文字列の配列で持つ。
+const PURPOSE = "AIエージェントが実行したコマンドの出力を、機微情報をマスクしてから受け取れるようにします。";
+const WARNING = "登録すると、AIエージェントが、このPC上で任意のコマンドを実行できるようになります。";
+
+const NOTES: ReadonlyArray<ReadonlyArray<string>> = [
+  [
+    "マスクされるのは、コマンドの通常の出力だけです。",
+    "エラー出力はマスクされず、結果にも含まれませんが、クライアントのログなどに残る場合があります。",
+  ],
+  ["マスクには、アクティブプロファイルが使われます。", "ツールの引数でプロファイルを指定した場合は、そちらが使われます。"],
+];
 
 const MESSAGES = {
-  loadFailed: "情報を取得できませんでした。アプリを再起動してください。",
-  loading: "読み込み中…",
-  ephemeralLocation:
-    "AppImageは、起動のたびに実行ファイルの場所が変わるため、この場所を登録しても、次回の起動で使えなくなります。" +
-    "登録するには、GitHub Releasesの masker-mcp-cli と masker-cli(いずれも単独の実行ファイル)をダウンロードし、" +
-    "固定の場所に、masker-mcp と masker という名前で並べて置いてから、masker-mcp の絶対パスを登録してください" +
-    "(masker-mcp は、同じ場所かPATHの masker を使います)。",
-  missing:
-    "このアプリと同じ場所に、masker-mcp が見つかりません。GUIインストーラー版には同梱されています。" +
-    "個別に用意した masker-mcp を登録する手順は、docs/mcp/README.md を参照してください。",
-  unsafePath:
-    "masker-mcp の場所に、コマンドへ安全に埋め込めない文字が含まれるため、登録コマンドを表示できません。" +
-    "docs/mcp/README.md を参照して、手動で登録してください。",
+  loadFailed: ["情報を取得できませんでした。", "アプリを再起動してください。"],
+  loading: ["読み込み中…"],
+  missing: [
+    "登録コマンドを表示できません。",
+    "masker-mcp が、このアプリと同じ場所に見つからないためです。",
+    "インストーラー版のアプリには、付属しています。",
+    "別に入手した masker-mcp を登録する手順は、docs/mcp/README.md をご覧ください。",
+  ],
+  unsafePath: [
+    "登録コマンドを表示できません。",
+    "masker-mcp の場所に、コマンドへ安全に貼り付けられない文字(改行など)が含まれているためです。",
+    "docs/mcp/README.md の手順で、手動で登録してください。",
+  ],
+  ephemeralLocation: [
+    "AppImageで起動しているため、登録コマンドを表示していません。",
+    "AppImageは、起動のたびに実行ファイルの場所が変わり、登録しても次回の起動で使えなくなるためです。",
+    "代わりに、次の手順で登録できます。",
+  ],
 } as const;
+
+const EPHEMERAL_LOCATION_STEPS = [
+  "GitHub Releasesから、masker-mcp-cli と masker-cli(単独の実行ファイル)をダウンロードします。",
+  "変わらない場所に、masker-mcp と masker という名前で並べて置きます。masker-mcp は、同じ場所の masker を使います。",
+  "masker-mcp の場所(絶対パス)を、クライアントに登録します。登録方法は、docs/mcp/README.md をご覧ください。",
+] as const;
+
+function Lines({ lines }: { lines: ReadonlyArray<string> }) {
+  return (
+    <>
+      {lines.map((line) => (
+        <span key={line} className="block">
+          {line}
+        </span>
+      ))}
+    </>
+  );
+}
+
+function shellName(info: McpSetupInfo | null): string {
+  if (!info) return "ターミナル";
+  return info.os === "windows" ? "PowerShell 7(pwsh)" : "ターミナル(sh・bash・zsh)";
+}
+
+// 登録コマンドを表示できるかどうか。表示できないとき(取得中・失敗・AppImage・実行ファイルが無い・埋め込めないパス)は、
+// 理由を示し、コマンドを前提にした手順や、登録先の注意は出さない(コマンドが無いのに「コピーします」と案内しないため)。
+function resolveCommand(info: McpSetupInfo | null, loadFailed: boolean | undefined, client: McpClient): string | null {
+  if (loadFailed || !info || info.ephemeralLocation || !info.maskerMcpPath) return null;
+  return buildRegisterCommand(client, info.os, info.maskerMcpPath);
+}
 
 export function McpSetupScreen({ info, loadFailed, client, onClientChange, onCopy, onClose }: McpSetupScreenProps) {
   const id = useId();
+  const command = resolveCommand(info, loadFailed, client);
 
   return (
     <div className="flex h-screen flex-col overflow-y-auto p-5">
@@ -54,36 +97,51 @@ export function McpSetupScreen({ info, loadFailed, client, onClientChange, onCop
         </Button>
       </div>
 
-      <p className="mt-4 text-sm">{INTRO}</p>
-
-      <div className="mt-4 flex shrink-0 items-center gap-2">
-        <label htmlFor={`${id}-client`} className="text-sm">
-          クライアント:
-        </label>
-        <Select value={client} onValueChange={(value) => onClientChange(value as McpClient)}>
-          <SelectTrigger id={`${id}-client`} className="w-64">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {MCP_CLIENTS.map((entry) => (
-              <SelectItem key={entry.value} value={entry.value}>
-                {entry.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+      <div className="mt-4 space-y-1 text-sm">
+        <p>{PURPOSE}</p>
+        <p className="font-bold">{WARNING}</p>
       </div>
 
-      <section className="mt-4" aria-labelledby={`${id}-command-heading`}>
+      {command !== null && (
+        <section className="mt-5" aria-labelledby={`${id}-steps-heading`}>
+          <h2 id={`${id}-steps-heading`} className="text-sm font-bold">
+            登録の手順
+          </h2>
+          <ol className="mt-1 list-decimal space-y-2 pl-5 text-sm">
+            <li>
+              <div className="flex flex-wrap items-center gap-2">
+                <label htmlFor={`${id}-client`}>登録先のアプリを選びます。</label>
+                <Select value={client} onValueChange={(value) => onClientChange(value as McpClient)}>
+                  <SelectTrigger id={`${id}-client`} className="w-64">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {MCP_CLIENTS.map((entry) => (
+                      <SelectItem key={entry.value} value={entry.value}>
+                        {entry.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </li>
+            <li>下に表示された登録コマンドを、コピーします。</li>
+            <li>{shellName(info)}に貼り付けて、実行します。</li>
+          </ol>
+          <p className="mt-2 text-sm">コマンドを実行するまで、設定は変わりません。</p>
+        </section>
+      )}
+
+      <section className="mt-5" aria-labelledby={`${id}-command-heading`}>
         <h2 id={`${id}-command-heading`} className="text-sm font-bold">
           登録コマンド
         </h2>
-        <CommandArea info={info} loadFailed={loadFailed} client={client} onCopy={onCopy} />
+        <CommandArea info={info} loadFailed={loadFailed} command={command} onCopy={onCopy} />
       </section>
 
       <section className="mt-5" aria-labelledby={`${id}-status-heading`}>
         <h2 id={`${id}-status-heading`} className="text-sm font-bold">
-          状態
+          実行ファイルの場所
         </h2>
         <StatusList info={info} loadFailed={loadFailed} />
       </section>
@@ -93,10 +151,12 @@ export function McpSetupScreen({ info, loadFailed, client, onClientChange, onCop
           注意
         </h2>
         <ul className="mt-1 list-disc space-y-1 pl-5 text-sm">
-          <li>登録すると、AIエージェントが run_masked_command で、任意のシェルコマンドを実行できるようになります。</li>
-          <li>マスクされるのは、コマンドの標準出力だけです。標準エラー出力は、マスクの対象外です。結果には含まれませんが、クライアントのログなどに残る場合があります。</li>
-          <li>マスクには、アクティブプロファイルが使われます(ツールの引数でプロファイルを指定した場合は、そちら)。</li>
-          <li data-testid="mcp-scope-note">{MCP_CLIENT_SCOPE_NOTES[client]}</li>
+          {NOTES.map((lines) => (
+            <li key={lines[0]}>
+              <Lines lines={lines} />
+            </li>
+          ))}
+          {command !== null && <li data-testid="mcp-scope-note">{MCP_CLIENT_SCOPE_NOTES[client]}</li>}
         </ul>
       </section>
     </div>
@@ -106,42 +166,61 @@ export function McpSetupScreen({ info, loadFailed, client, onClientChange, onCop
 function CommandArea({
   info,
   loadFailed,
-  client,
+  command,
   onCopy,
-}: Pick<McpSetupScreenProps, "info" | "loadFailed" | "client" | "onCopy">) {
+}: Pick<McpSetupScreenProps, "info" | "loadFailed" | "onCopy"> & { command: string | null }) {
+  // 切り替わりを、支援技術にも伝える(取得中は、丁寧な通知。失敗は、すぐ伝える通知)。
   if (loadFailed) {
-    return <Notice>{MESSAGES.loadFailed}</Notice>;
+    return (
+      <Notice role="alert">
+        <Lines lines={MESSAGES.loadFailed} />
+      </Notice>
+    );
   }
   if (!info) {
-    return <Notice>{MESSAGES.loading}</Notice>;
+    return (
+      <Notice role="status">
+        <Lines lines={MESSAGES.loading} />
+      </Notice>
+    );
   }
   if (info.ephemeralLocation) {
-    return <Notice>{MESSAGES.ephemeralLocation}</Notice>;
+    return (
+      <Notice>
+        <Lines lines={MESSAGES.ephemeralLocation} />
+        <ol className="mt-1 list-decimal space-y-1 pl-5">
+          {EPHEMERAL_LOCATION_STEPS.map((step) => (
+            <li key={step}>{step}</li>
+          ))}
+        </ol>
+      </Notice>
+    );
   }
   if (!info.maskerMcpPath) {
-    return <Notice>{MESSAGES.missing}</Notice>;
+    return (
+      <Notice>
+        <Lines lines={MESSAGES.missing} />
+      </Notice>
+    );
   }
-  const command = buildRegisterCommand(client, info.os, info.maskerMcpPath);
   if (command === null) {
-    return <Notice>{MESSAGES.unsafePath}</Notice>;
+    return (
+      <Notice>
+        <Lines lines={MESSAGES.unsafePath} />
+      </Notice>
+    );
   }
   return (
-    <div className="mt-1">
-      <p className="text-xs text-muted-foreground">
-        {info.os === "windows" ? "PowerShell 7(pwsh)で実行してください。" : "ターミナル(sh・bash・zsh)で実行してください。"}
-      </p>
-      <div className="mt-1 flex items-start gap-2">
-        <pre
-          className="min-w-0 flex-1 whitespace-pre-wrap break-all rounded-md border border-border bg-muted px-3 py-2 text-sm"
-          data-testid="mcp-register-command"
-          aria-label="登録コマンド"
-        >
-          {command}
-        </pre>
-        <Button variant="outline" onClick={() => onCopy(command)}>
-          コピー
-        </Button>
-      </div>
+    <div className="mt-1 flex items-start gap-2">
+      <pre
+        className="min-w-0 flex-1 whitespace-pre-wrap break-all rounded-md border border-border bg-muted px-3 py-2 text-sm"
+        data-testid="mcp-register-command"
+      >
+        {command}
+      </pre>
+      <Button variant="outline" onClick={() => onCopy(command)}>
+        コマンドをコピー
+      </Button>
     </div>
   );
 }
@@ -156,19 +235,20 @@ function StatusList({ info, loadFailed }: Pick<McpSetupScreenProps, "info" | "lo
       </dd>
       <dt>masker</dt>
       <dd className="break-all" data-testid="mcp-masker-status">
-        {info.maskerPath ?? "同じ場所に見つかりません(PATHにあれば、masker-mcp は動作します)"}
+        {info.maskerPath ?? "同じ場所に見つかりません(PATHに登録されていれば、masker-mcp は動作します)"}
       </dd>
     </dl>
   );
 }
 
-function Notice({ children }: { children: React.ReactNode }) {
+function Notice({ children, role }: { children: ReactNode; role?: "status" | "alert" }) {
   return (
-    <p
+    <div
+      role={role}
       className="mt-1 rounded-md border border-border bg-muted px-3 py-2 text-sm text-foreground"
       data-testid="mcp-command-notice"
     >
       {children}
-    </p>
+    </div>
   );
 }
