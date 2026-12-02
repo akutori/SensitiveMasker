@@ -20,6 +20,7 @@ fn main() {
     // 動的に生成する(bun run e2e:buildが自動実行する)。
     tauri_build::try_build(
         tauri_build::Attributes::new().windows_attributes(windows_attributes).app_manifest(tauri_build::AppManifest::new().commands(&[
+            "get_app_version",
             "mask_text",
             "clear_mappings",
             "is_store_initialized",
