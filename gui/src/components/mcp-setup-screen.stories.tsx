@@ -7,7 +7,8 @@ import { McpSetupScreen, type McpSetupScreenProps } from "./mcp-setup-screen";
 
 const meta = {
   component: McpSetupScreen,
-  parameters: { layout: "fullscreen" },
+  // この画面は、アクセシビリティの違反をテストの失敗にする(共通の設定は、違反を表示するだけの'todo')。
+  parameters: { layout: "fullscreen", a11y: { test: "error" } },
 } satisfies Meta<typeof McpSetupScreen>;
 
 export default meta;
@@ -50,7 +51,7 @@ export const ClaudeCodeOnLinux: Story = {
     );
     await expect(canvas.getByTestId("mcp-scope-note")).toHaveTextContent("ユーザー全体");
     await expect(canvas.getByTestId("mcp-masker-mcp-status")).toHaveTextContent("/usr/bin/masker-mcp");
-    await expect(canvas.getByText("ターミナル(sh・bash・zsh)で実行してください。")).toBeInTheDocument();
+    await expect(canvas.getByText("ターミナル(sh・bash・zsh)に貼り付けて、実行します。")).toBeInTheDocument();
   },
 };
 
@@ -61,12 +62,12 @@ export const SwitchClient: Story = {
   play: async ({ canvas }) => {
     const command = await canvas.findByTestId("mcp-register-command");
 
-    await userEvent.click(canvas.getByRole("combobox", { name: "クライアント:" }));
+    await userEvent.click(canvas.getByRole("combobox", { name: "登録先のアプリを選びます。" }));
     await userEvent.click(await within(document.body).findByRole("option", { name: "Codex" }));
     await expect(command).toHaveTextContent("codex mcp add masker-mcp -- /usr/bin/masker-mcp");
     await expect(canvas.getByTestId("mcp-scope-note")).toHaveTextContent("~/.codex/config.toml");
 
-    await userEvent.click(canvas.getByRole("combobox", { name: "クライアント:" }));
+    await userEvent.click(canvas.getByRole("combobox", { name: "登録先のアプリを選びます。" }));
     await userEvent.click(await within(document.body).findByRole("option", { name: "VS Code" }));
     await expect(command).toHaveTextContent(`code --add-mcp '{"name":"masker-mcp","command":"/usr/bin/masker-mcp"}'`);
     await expect(canvas.getByTestId("mcp-scope-note")).toHaveTextContent("ユーザープロファイル");
@@ -80,7 +81,7 @@ export const WindowsWithSpaces: Story = {
     await expect(await canvas.findByTestId("mcp-register-command")).toHaveTextContent(
       "claude mcp add --scope user masker-mcp -- 'C:\\Program Files\\SensitiveMasker\\masker-mcp.exe'"
     );
-    await expect(canvas.getByText("PowerShell 7(pwsh)で実行してください。")).toBeInTheDocument();
+    await expect(canvas.getByText("PowerShell 7(pwsh)に貼り付けて、実行します。")).toBeInTheDocument();
   },
 };
 
@@ -89,7 +90,7 @@ export const CopyPassesTheDisplayedCommand: Story = {
   args: { ...BASE_ARGS, onCopy: fn() },
   render: (args) => <Stateful {...args} />,
   play: async ({ args, canvas }) => {
-    await userEvent.click(await canvas.findByRole("button", { name: "コピー" }));
+    await userEvent.click(await canvas.findByRole("button", { name: "コマンドをコピー" }));
     await expect(args.onCopy).toHaveBeenCalledWith(
       "claude mcp add --scope user masker-mcp -- /usr/bin/masker-mcp"
     );
@@ -108,10 +109,13 @@ export const CloseReturnsToMain: Story = {
 export const MaskerMcpMissing: Story = {
   args: { ...BASE_ARGS, info: { ...LINUX_INFO, maskerMcpPath: null, maskerPath: null } },
   play: async ({ canvas }) => {
-    await expect(await canvas.findByTestId("mcp-command-notice")).toHaveTextContent("masker-mcp が見つかりません");
+    await expect(await canvas.findByTestId("mcp-command-notice")).toHaveTextContent("masker-mcp が、このアプリと同じ場所に見つからない");
     await expect(canvas.queryByTestId("mcp-register-command")).not.toBeInTheDocument();
-    await expect(canvas.queryByRole("button", { name: "コピー" })).not.toBeInTheDocument();
+    await expect(canvas.queryByRole("button", { name: "コマンドをコピー" })).not.toBeInTheDocument();
     await expect(canvas.getByTestId("mcp-masker-mcp-status")).toHaveTextContent("見つかりません");
+    // コマンドが無いのに、「コピーします」という手順や、登録先の注意を出さない。
+    await expect(canvas.queryByRole("heading", { name: "登録の手順" })).not.toBeInTheDocument();
+    await expect(canvas.queryByTestId("mcp-scope-note")).not.toBeInTheDocument();
   },
 };
 
@@ -119,9 +123,15 @@ export const MaskerMcpMissing: Story = {
 export const AppImageLocation: Story = {
   args: { ...BASE_ARGS, info: { ...LINUX_INFO, maskerMcpPath: "/tmp/.mount_dummy/usr/bin/masker-mcp", ephemeralLocation: true } },
   play: async ({ canvas }) => {
-    await expect(await canvas.findByTestId("mcp-command-notice")).toHaveTextContent("AppImage");
+    const notice = await canvas.findByTestId("mcp-command-notice");
+    await expect(notice).toHaveTextContent("AppImage");
+    // 代わりの手順を、番号付きの手順として示す(masker-cli と masker-mcp-cli の両方を置く条件を含む)。
+    await expect(within(notice).getAllByRole("listitem")).toHaveLength(3);
+    await expect(notice).toHaveTextContent("masker-mcp-cli と masker-cli");
+    await expect(canvas.queryByRole("heading", { name: "登録の手順" })).not.toBeInTheDocument();
+    await expect(canvas.queryByRole("combobox")).not.toBeInTheDocument();
     await expect(canvas.queryByTestId("mcp-register-command")).not.toBeInTheDocument();
-    await expect(canvas.queryByRole("button", { name: "コピー" })).not.toBeInTheDocument();
+    await expect(canvas.queryByRole("button", { name: "コマンドをコピー" })).not.toBeInTheDocument();
   },
 };
 
@@ -129,21 +139,24 @@ export const AppImageLocation: Story = {
 export const UnsafePath: Story = {
   args: { ...BASE_ARGS, info: { ...LINUX_INFO, maskerMcpPath: "/home/dummy\nuser/masker-mcp" } },
   play: async ({ canvas }) => {
-    await expect(await canvas.findByTestId("mcp-command-notice")).toHaveTextContent("安全に埋め込めない文字");
+    await expect(await canvas.findByTestId("mcp-command-notice")).toHaveTextContent("安全に貼り付けられない文字");
     await expect(canvas.queryByTestId("mcp-register-command")).not.toBeInTheDocument();
+    await expect(canvas.queryByRole("heading", { name: "登録の手順" })).not.toBeInTheDocument();
   },
 };
 
 export const Loading: Story = {
   args: { ...BASE_ARGS, info: null },
   play: async ({ canvas }) => {
-    await expect(await canvas.findByTestId("mcp-command-notice")).toHaveTextContent("読み込み中");
+    // 切り替わりが、支援技術へ伝わるよう、状態の通知(status)として出す。
+    await expect(await canvas.findByRole("status")).toHaveTextContent("読み込み中");
   },
 };
 
 export const LoadFailed: Story = {
   args: { ...BASE_ARGS, info: null, loadFailed: true },
   play: async ({ canvas }) => {
-    await expect(await canvas.findByTestId("mcp-command-notice")).toHaveTextContent("情報を取得できませんでした");
+    // 失敗は、すぐ伝わるよう、警告(alert)として出す。
+    await expect(await canvas.findByRole("alert")).toHaveTextContent("情報を取得できませんでした");
   },
 };

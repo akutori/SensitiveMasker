@@ -17,9 +17,9 @@ export const MCP_CLIENTS: ReadonlyArray<{ value: McpClient; label: string }> = [
 
 // 各クライアントが、登録を保存する範囲。画面の注意書きに出す。
 export const MCP_CLIENT_SCOPE_NOTES: Readonly<Record<McpClient, string>> = {
-  "claude-code": "ユーザー全体(すべてのプロジェクト)に登録されます。",
-  codex: "グローバル設定(~/.codex/config.toml)に登録されます。",
-  vscode: "ユーザープロファイルに登録されます。",
+  "claude-code": "Claude Codeでは、ユーザー全体(すべてのプロジェクト)に登録されます。",
+  codex: "Codexでは、共通の設定ファイル(~/.codex/config.toml)に登録されます。",
+  vscode: "VS Codeでは、ユーザープロファイルに登録され、特定のワークスペースに限らず使えます。",
 };
 
 // 引用符で囲まなくてよい文字だけの語。-で始まる語は、オプションと解釈されるため、絶対パスだけを渡す前提(先頭は/またはドライブ名)。

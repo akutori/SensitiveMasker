@@ -37,7 +37,7 @@ function McpSetupRoute() {
       await writeClipboardTextUntracked(command);
       toast.success("登録コマンドをコピーしました");
     } catch {
-      toast.error("クリップボードへコピーできませんでした");
+      toast.error("クリップボードへコピーできませんでした。コマンドを選択して、手動でコピーしてください。");
     }
   };
 
