@@ -10,6 +10,16 @@
 | [`masker profile delete`](#masker-profile-delete) | プロファイルを削除する |
 | [`masker export`](#masker-export) | プロファイルを暗号化して書き出す |
 | [`masker import`](#masker-import) | エクスポートしたファイルを取り込む |
+| [`masker -v`](#バージョン表示) | バージョンを表示する |
+
+## バージョン表示
+
+```bash
+masker -v
+masker --version
+```
+
+`masker 0.0.7`の形でバージョンを標準出力へ表示して終了する(サブコマンドは不要。大文字の`-V`は無い)。
 
 ## masker init
 
