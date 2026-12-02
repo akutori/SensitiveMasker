@@ -24,4 +24,10 @@ describe("初回セットアップ", () => {
     // 見出し自体の文字列は、バージョンを含まない。
     await expect($("h1=SensitiveMasker")).toExist();
   });
+
+  // OSのタイトルバーの文字列。画面(DOM)の外のため、Tauriのウィンドウ取得コマンド(core:defaultに含まれる権限)で読む。
+  it("OSのウィンドウタイトルに、バージョンが付く", async () => {
+    const title = await browser.tauri.execute(({ core }) => core.invoke("plugin:window|title", { label: "main" }));
+    await expect(title).toBe(`SensitiveMasker v${EXPECTED_VERSION}`);
+  });
 });
