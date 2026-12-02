@@ -1,8 +1,10 @@
-import { Outlet, createRootRoute, useNavigate } from "@tanstack/react-router";
+import { Outlet, createRootRoute, useNavigate, useRouterState } from "@tanstack/react-router";
+import { toast } from "sonner";
 import { TanStackRouterDevtools } from "@tanstack/react-router-devtools";
 import { InitialSetupScreen } from "@/components/initial-setup-screen";
 import { Toaster } from "@/components/ui/sonner";
 import { useAppState } from "@/lib/app-state";
+import { decideOpenMcpSetup } from "@/lib/open-mcp-setup-decision";
 import { useOnOpenMcpSetup } from "@/lib/use-on-open-mcp-setup";
 
 export const Route = createRootRoute({
@@ -13,10 +15,20 @@ function RootComponent() {
   const { initialized, start } = useAppState();
   const navigate = useNavigate();
 
-  // トレイメニューの「MCP連携」。初回セットアップが済む前は、画面(Outlet)を出していないため、遷移しない
-  // (遷移すると、セットアップ完了後に、メイン画面でなく、この画面が開く)。
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+
+  // トレイメニューの「MCP連携」(扱いは、decideOpenMcpSetup)。
   useOnOpenMcpSetup(() => {
-    if (initialized) void navigate({ to: "/mcp" });
+    switch (decideOpenMcpSetup(initialized, pathname)) {
+      case "navigate":
+        void navigate({ to: "/mcp" });
+        break;
+      case "blocked-by-editing":
+        toast.info("ルールを編集中のため、画面を移動しませんでした。保存してから、メイン画面の「MCP連携」を開いてください。");
+        break;
+      case "ignore":
+        break;
+    }
   });
 
   return (
