@@ -2,11 +2,20 @@
 
 use std::path::PathBuf;
 
-use clap::{Args, Parser, Subcommand};
+use clap::{ArgAction, Args, Parser, Subcommand};
 
 #[derive(Parser, Debug)]
-#[command(name = "masker", about = "機微情報をローカルでマスキングするCLI")]
+#[command(
+    name = "masker",
+    about = "機微情報をローカルでマスキングするCLI",
+    version,
+    disable_version_flag = true
+)]
 pub struct Cli {
+    /// バージョンを表示する
+    // clapの既定は`-V`だが、他のコマンドの多くが`-v`で表示する慣習に合わせて`-v`にする。
+    #[arg(short = 'v', long = "version", action = ArgAction::Version)]
+    version: Option<bool>,
     #[command(subcommand)]
     pub command: Command,
 }
@@ -87,4 +96,39 @@ pub enum ProfileAction {
     Delete {
         name: String,
     },
+}
+
+#[cfg(test)]
+mod tests {
+    use clap::error::ErrorKind;
+
+    use super::*;
+
+    fn version_output(flag: &str) -> String {
+        let err = Cli::try_parse_from(["masker", flag]).expect_err("バージョン表示は、パース結果ではなく表示用のエラーで返る");
+        assert_eq!(err.kind(), ErrorKind::DisplayVersion);
+        err.to_string()
+    }
+
+    #[test]
+    fn short_flag_prints_name_and_version() {
+        assert_eq!(version_output("-v").trim_end(), format!("masker {}", env!("CARGO_PKG_VERSION")));
+    }
+
+    #[test]
+    fn long_flag_prints_name_and_version() {
+        assert_eq!(version_output("--version").trim_end(), format!("masker {}", env!("CARGO_PKG_VERSION")));
+    }
+
+    #[test]
+    fn uppercase_v_is_not_a_version_flag() {
+        let err = Cli::try_parse_from(["masker", "-V"]).expect_err("-Vは定義しない");
+        assert_ne!(err.kind(), ErrorKind::DisplayVersion);
+    }
+
+    #[test]
+    fn subcommands_still_parse() {
+        let cli = Cli::try_parse_from(["masker", "init"]).expect("init");
+        assert!(matches!(cli.command, Command::Init));
+    }
 }
