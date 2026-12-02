@@ -1,3 +1,4 @@
+mod app_info;
 mod clipboard;
 mod env_import;
 mod export_import;
@@ -54,6 +55,7 @@ pub fn run() {
         .manage(clipboard::ClipboardState::default())
         .setup(|app| {
             tray::setup(app)?;
+            app_info::apply_window_title(app.handle())?;
             #[cfg(windows)]
             webview_setup::disable_browser_accelerator_keys(app);
             Ok(())
@@ -83,6 +85,7 @@ pub fn run() {
 
     builder
         .invoke_handler(tauri::generate_handler![
+            app_info::get_app_version,
             masking::mask_text,
             masking::clear_mappings,
             profiles::is_store_initialized,

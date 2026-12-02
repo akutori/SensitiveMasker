@@ -32,6 +32,8 @@ export interface MainScreenProps {
   onSaveToFile: () => void;
   onCopyToClipboard: () => void;
   statusText: string;
+  /** アプリのバージョン(例: "0.0.7")。取得できるまでは表示しない。 */
+  version?: string;
 }
 
 export function MainScreen({
@@ -52,6 +54,7 @@ export function MainScreen({
   onSaveToFile,
   onCopyToClipboard,
   statusText,
+  version,
 }: MainScreenProps) {
   const id = useId();
   const hasProfiles = profiles.length > 0;
@@ -63,7 +66,14 @@ export function MainScreen({
       className="flex h-screen flex-col overflow-hidden p-5"
       data-a11y-verified-contrast="monaco-adjacent-contrast-instability"
     >
-      <h1 className="shrink-0 text-lg font-bold">SensitiveMasker</h1>
+      <div className="flex shrink-0 items-baseline gap-2">
+        <h1 className="text-lg font-bold">SensitiveMasker</h1>
+        {version && (
+          <span className="text-xs text-muted-foreground" data-testid="app-version">
+            v{version}
+          </span>
+        )}
+      </div>
 
       <div className="mt-4 flex shrink-0 flex-wrap items-center gap-2">
         <label htmlFor={`${id}-profile`} className="text-sm">

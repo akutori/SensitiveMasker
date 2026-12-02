@@ -111,6 +111,30 @@ export const NoProfiles: Story = {
   render: () => <DemoScreen initialProfiles={[]} />,
 };
 
+// バージョンは、見出し「SensitiveMasker」の横に、小さく「v」付きで出る(見出し自体の文字列は変わらない)。
+export const WithVersion: Story = {
+  args: { ...Default.args, version: "1.2.3" },
+  play: async ({ canvas }) => {
+    const heading = await canvas.findByRole("heading", { level: 1 });
+    await expect(heading).toHaveTextContent(/^SensitiveMasker$/);
+    const version = canvas.getByTestId("app-version");
+    await expect(version).toHaveTextContent(/^v1\.2\.3$/);
+    await expect(version.parentElement).toBe(heading.parentElement);
+    await expect(parseFloat(getComputedStyle(version).fontSize)).toBeLessThan(
+      parseFloat(getComputedStyle(heading).fontSize)
+    );
+  },
+};
+
+// バージョンを取得できていない間は、表示しない(「vundefined」等を出さない)。
+export const WithoutVersion: Story = {
+  args: Default.args,
+  play: async ({ canvas }) => {
+    await canvas.findByRole("heading", { level: 1 });
+    await expect(canvas.queryByTestId("app-version")).not.toBeInTheDocument();
+  },
+};
+
 const ZERO_MATCH_RULE_NAMES = ["jp_phone_number", "ipv4_address", "password_kv", "email_address"];
 const ZERO_MATCH_MESSAGE = /マッチ件数が0件のルールがあります/;
 

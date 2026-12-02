@@ -17,6 +17,7 @@ import { useImportKeyFile } from "@/lib/use-import-key-file";
 import { createImportPassphraseHandlers } from "@/lib/import-passphrase-handlers";
 import { isExportImportError } from "@/lib/profile-ipc";
 import { openFileDialog, saveFileDialog } from "@/lib/file-dialog";
+import { getAppVersion } from "@/lib/app-info-ipc";
 import { maskText } from "@/lib/masking-ipc";
 import { readTextFile, writeTextFile } from "@/lib/text-file-ipc";
 import { useOnHiddenToTray } from "@/lib/use-on-hidden-to-tray";
@@ -51,6 +52,20 @@ function MainRoute() {
   const { profiles, activeProfileId } = appState;
 
   const [dialog, setDialog] = useState<DialogState>({ kind: "none" });
+  // 取得に失敗しても、バージョンの表示が出ないだけで、マスキングの操作には影響しないため、握りつぶす。
+  const [version, setVersion] = useState<string | undefined>();
+  useEffect(() => {
+    let disposed = false;
+    getAppVersion().then(
+      (value) => {
+        if (!disposed) setVersion(value);
+      },
+      () => {}
+    );
+    return () => {
+      disposed = true;
+    };
+  }, []);
   const [draftName, setDraftName] = useState("");
   const [draftError, setDraftError] = useState<string | undefined>();
   const [passphrase, setPassphrase] = useState("");
@@ -220,6 +235,7 @@ function MainRoute() {
   return (
     <>
       <MainScreen
+        version={version}
         profiles={profiles.map((p) => ({ id: p.id, name: p.name }))}
         activeProfileId={activeProfileId}
         onActiveProfileIdChange={(id) => appState.setActiveProfileId(id)}
