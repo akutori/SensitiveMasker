@@ -2,7 +2,7 @@
 //! 登録の実行(外部コマンドの起動・他アプリの設定ファイルの書き換え)は行わない。画面が、ここで得た絶対パスを
 //! 登録コマンドの文字列に組み立て、利用者がコピーして自分で実行する。
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 
@@ -17,6 +17,10 @@ pub struct McpSetupInfo {
     os: &'static str,
     /// 実行ファイルの場所が起動のたびに変わる(AppImage)場合はtrue。この場所を登録しても、次回の起動で無効になる。
     ephemeral_location: bool,
+    /// VS Codeのコマンドラインツール(Windowsは`code.cmd`、macOSは`code`)の、既定のインストール先にあるものの絶対パス。
+    /// 無ければ`None`(PATHの`code.cmd`・`code`に任せる)。PATHの並び順によっては、`code`がコマンドラインツールでなく本体に
+    /// 解決され、`--add-mcp`が何も書き込まずに終わるため、既定のインストール先を先に当てにする。
+    vscode_cli_path: Option<String>,
 }
 
 /// `dir`直下の`base`(Windowsでは`base.exe`)の絶対パス。ファイルとして存在しなければ`None`。
@@ -30,19 +34,42 @@ fn locate_in(dir: &Path, base: &str) -> Option<String> {
     path.to_str().map(str::to_string)
 }
 
-fn build_info(exe_dir: Option<&Path>, appimage: bool) -> McpSetupInfo {
+/// VS Codeのコマンドラインツールの、既定のインストール先の候補(優先順)。ユーザー単位のインストールを先にする。
+/// Linuxは、パッケージがPATHの通った場所へ`code`を置くため、候補を持たない。
+fn vscode_cli_candidates(os: &str, local_app_data: Option<&Path>, program_files: Option<&Path>) -> Vec<PathBuf> {
+    match os {
+        "windows" => [local_app_data.map(|dir| dir.join("Programs")), program_files.map(Path::to_path_buf)]
+            .into_iter()
+            .flatten()
+            .map(|base| base.join("Microsoft VS Code").join("bin").join("code.cmd"))
+            .collect(),
+        "macos" => vec![PathBuf::from("/Applications/Visual Studio Code.app/Contents/Resources/app/bin/code")],
+        _ => Vec::new(),
+    }
+}
+
+/// 候補のうち、ファイルとして存在する最初のものの絶対パス。UTF-8で表せない場所は、`locate_in`と同じ理由で、無いものとして扱う。
+fn locate_first(candidates: &[PathBuf]) -> Option<String> {
+    candidates.iter().find(|path| path.is_file()).and_then(|path| path.to_str()).map(str::to_string)
+}
+
+fn build_info(exe_dir: Option<&Path>, appimage: bool, vscode_cli_candidates: &[PathBuf]) -> McpSetupInfo {
     McpSetupInfo {
         masker_mcp_path: exe_dir.and_then(|dir| locate_in(dir, "masker-mcp")),
         masker_path: exe_dir.and_then(|dir| locate_in(dir, "masker")),
         os: std::env::consts::OS,
         ephemeral_location: appimage,
+        vscode_cli_path: locate_first(vscode_cli_candidates),
     }
 }
 
 fn info_for_current_process() -> McpSetupInfo {
     let exe = std::env::current_exe().ok();
     let appimage = std::env::var_os("APPIMAGE").is_some();
-    build_info(exe.as_deref().and_then(Path::parent), appimage)
+    let local_app_data = std::env::var_os("LOCALAPPDATA").map(PathBuf::from);
+    let program_files = std::env::var_os("ProgramFiles").map(PathBuf::from);
+    let candidates = vscode_cli_candidates(std::env::consts::OS, local_app_data.as_deref(), program_files.as_deref());
+    build_info(exe.as_deref().and_then(Path::parent), appimage, &candidates)
 }
 
 // ファイルの有無を調べるだけで軽いが、ネットワークドライブ上のインストール等で待たされてもUIスレッドを
@@ -66,7 +93,7 @@ mod tests {
         std::fs::write(dir.path().join(bin_name("masker-mcp")), b"").unwrap();
         std::fs::write(dir.path().join(bin_name("masker")), b"").unwrap();
 
-        let info = build_info(Some(dir.path()), false);
+        let info = build_info(Some(dir.path()), false, &[]);
 
         assert_eq!(info.masker_mcp_path, dir.path().join(bin_name("masker-mcp")).to_str().map(str::to_string));
         assert_eq!(info.masker_path, dir.path().join(bin_name("masker")).to_str().map(str::to_string));
@@ -76,7 +103,7 @@ mod tests {
     fn reports_none_when_the_binaries_are_missing() {
         let dir = tempfile::tempdir().unwrap();
 
-        let info = build_info(Some(dir.path()), false);
+        let info = build_info(Some(dir.path()), false, &[]);
 
         assert_eq!(info.masker_mcp_path, None);
         assert_eq!(info.masker_path, None);
@@ -87,7 +114,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(dir.path().join(bin_name("masker-mcp")), b"").unwrap();
 
-        let info = build_info(Some(dir.path()), false);
+        let info = build_info(Some(dir.path()), false, &[]);
 
         assert!(info.masker_mcp_path.is_some());
         assert_eq!(info.masker_path, None, "maskerが無いことを、masker-mcpの有無に引きずられず報告するはず");
@@ -99,12 +126,12 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         std::fs::create_dir(dir.path().join(bin_name("masker-mcp"))).unwrap();
 
-        assert_eq!(build_info(Some(dir.path()), false).masker_mcp_path, None);
+        assert_eq!(build_info(Some(dir.path()), false, &[]).masker_mcp_path, None);
     }
 
     #[test]
     fn reports_none_when_the_executable_directory_is_unknown() {
-        let info = build_info(None, false);
+        let info = build_info(None, false, &[]);
 
         assert_eq!(info.masker_mcp_path, None);
         assert_eq!(info.masker_path, None);
@@ -114,21 +141,86 @@ mod tests {
     fn passes_the_appimage_flag_through() {
         let dir = tempfile::tempdir().unwrap();
 
-        assert!(build_info(Some(dir.path()), true).ephemeral_location);
-        assert!(!build_info(Some(dir.path()), false).ephemeral_location);
+        assert!(build_info(Some(dir.path()), true, &[]).ephemeral_location);
+        assert!(!build_info(Some(dir.path()), false, &[]).ephemeral_location);
     }
 
     #[test]
     fn os_is_one_of_the_values_the_frontend_understands() {
-        assert!(["windows", "macos", "linux"].contains(&build_info(None, false).os));
+        assert!(["windows", "macos", "linux"].contains(&build_info(None, false, &[]).os));
     }
 
     // フロントエンド(src/lib/mcp-setup-ipc.ts)が読むキー名。変えると、画面が値を受け取れない。
     #[test]
     fn serializes_with_the_key_names_the_frontend_reads() {
-        let value = serde_json::to_value(build_info(None, true)).unwrap();
+        let value = serde_json::to_value(build_info(None, true, &[])).unwrap();
         let mut keys: Vec<_> = value.as_object().unwrap().keys().cloned().collect();
         keys.sort();
-        assert_eq!(keys, ["ephemeral_location", "masker_mcp_path", "masker_path", "os"]);
+        assert_eq!(keys, ["ephemeral_location", "masker_mcp_path", "masker_path", "os", "vscode_cli_path"]);
+    }
+
+    #[test]
+    fn windows_candidates_are_the_user_install_then_the_system_install() {
+        let candidates =
+            vscode_cli_candidates("windows", Some(Path::new("LOCAL")), Some(Path::new("PROGRAMFILES")));
+
+        let tail = Path::new("Microsoft VS Code").join("bin").join("code.cmd");
+        assert_eq!(candidates.len(), 2);
+        assert_eq!(candidates[0], Path::new("LOCAL").join("Programs").join(&tail));
+        assert_eq!(candidates[1], Path::new("PROGRAMFILES").join(&tail));
+    }
+
+    #[test]
+    fn windows_candidates_skip_unset_environment_variables() {
+        assert!(vscode_cli_candidates("windows", None, None).is_empty());
+        assert_eq!(vscode_cli_candidates("windows", Some(Path::new("LOCAL")), None).len(), 1);
+    }
+
+    #[test]
+    fn macos_candidate_is_the_command_inside_the_app_bundle() {
+        assert_eq!(
+            vscode_cli_candidates("macos", None, None),
+            vec![PathBuf::from("/Applications/Visual Studio Code.app/Contents/Resources/app/bin/code")]
+        );
+    }
+
+    #[test]
+    fn linux_has_no_candidates() {
+        assert!(vscode_cli_candidates("linux", Some(Path::new("LOCAL")), Some(Path::new("PROGRAMFILES"))).is_empty());
+    }
+
+    #[test]
+    fn picks_the_first_existing_candidate_in_priority_order() {
+        let dir = tempfile::tempdir().unwrap();
+        let first = dir.path().join("first-code");
+        let second = dir.path().join("second-code");
+        std::fs::write(&second, b"").unwrap();
+
+        // 先の候補が無ければ、次の候補を使う。
+        assert_eq!(locate_first(&[first.clone(), second.clone()]), second.to_str().map(str::to_string));
+
+        // 両方あれば、先の候補を使う(ユーザー単位のインストールを、システム全体より優先する)。
+        std::fs::write(&first, b"").unwrap();
+        assert_eq!(locate_first(&[first.clone(), second]), first.to_str().map(str::to_string));
+    }
+
+    #[test]
+    fn reports_none_when_no_candidate_exists_or_is_a_directory() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir(dir.path().join("code-dir")).unwrap();
+
+        assert_eq!(locate_first(&[dir.path().join("missing"), dir.path().join("code-dir")]), None);
+        assert_eq!(locate_first(&[]), None);
+    }
+
+    #[test]
+    fn build_info_carries_the_located_vscode_cli() {
+        let dir = tempfile::tempdir().unwrap();
+        let cli = dir.path().join("code");
+        std::fs::write(&cli, b"").unwrap();
+
+        let info = build_info(None, false, &[cli.clone()]);
+
+        assert_eq!(info.vscode_cli_path, cli.to_str().map(str::to_string));
     }
 }

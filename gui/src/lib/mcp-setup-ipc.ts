@@ -10,6 +10,8 @@ export interface McpSetupInfo {
   os: McpOs;
   /** 実行ファイルの場所が、起動のたびに変わる(AppImage)。この場所を登録しても、次回の起動で無効になる。 */
   ephemeralLocation: boolean;
+  /** VS Codeのコマンドラインツールの、既定のインストール先にあるものの絶対パス。無ければnull(PATHに任せる)。 */
+  vscodeCliPath: string | null;
 }
 
 interface McpSetupInfoResponse {
@@ -17,6 +19,7 @@ interface McpSetupInfoResponse {
   masker_path: string | null;
   os: McpOs;
   ephemeral_location: boolean;
+  vscode_cli_path: string | null;
 }
 
 export async function getMcpSetupInfo(): Promise<McpSetupInfo> {
@@ -26,6 +29,7 @@ export async function getMcpSetupInfo(): Promise<McpSetupInfo> {
     maskerPath: response.masker_path,
     os: response.os,
     ephemeralLocation: response.ephemeral_location,
+    vscodeCliPath: response.vscode_cli_path,
   };
 }
 

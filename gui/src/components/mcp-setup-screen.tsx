@@ -81,7 +81,7 @@ function shellName(info: McpSetupInfo | null): string {
 // 理由を示し、コマンドを前提にした手順や、登録先の注意は出さない(コマンドが無いのに「コピーします」と案内しないため)。
 function resolveCommand(info: McpSetupInfo | null, loadFailed: boolean | undefined, client: McpClient): string | null {
   if (loadFailed || !info || info.ephemeralLocation || !info.maskerMcpPath) return null;
-  return buildRegisterCommand(client, info.os, info.maskerMcpPath);
+  return buildRegisterCommand(client, info.os, info.maskerMcpPath, info.vscodeCliPath);
 }
 
 export function McpSetupScreen({ info, loadFailed, client, onClientChange, onCopy, onClose }: McpSetupScreenProps) {

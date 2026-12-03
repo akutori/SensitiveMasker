@@ -19,6 +19,7 @@ describe("MCP連携の情報のIPC", () => {
       masker_path: null,
       os: "linux",
       ephemeral_location: true,
+      vscode_cli_path: "/dummy/vscode/bin/code",
     });
 
     const info = await getMcpSetupInfo();
@@ -29,6 +30,7 @@ describe("MCP連携の情報のIPC", () => {
       maskerPath: null,
       os: "linux",
       ephemeralLocation: true,
+      vscodeCliPath: "/dummy/vscode/bin/code",
     });
   });
 });
