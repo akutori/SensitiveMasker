@@ -38,9 +38,12 @@ fn locate_in(dir: &Path, base: &str) -> Option<String> {
 /// Linuxは、パッケージがPATHの通った場所へ`code`を置くため、候補を持たない。
 fn vscode_cli_candidates(os: &str, local_app_data: Option<&Path>, program_files: Option<&Path>) -> Vec<PathBuf> {
     match os {
+        // 環境変数が空・相対パスのときは、GUIの作業ディレクトリ基準の相対パスになり、利用者のシェルでは別の場所を指しうるため、
+        // 絶対パスのものだけを使う。
         "windows" => [local_app_data.map(|dir| dir.join("Programs")), program_files.map(Path::to_path_buf)]
             .into_iter()
             .flatten()
+            .filter(|base| base.is_absolute())
             .map(|base| base.join("Microsoft VS Code").join("bin").join("code.cmd"))
             .collect(),
         "macos" => vec![PathBuf::from("/Applications/Visual Studio Code.app/Contents/Resources/app/bin/code")],
@@ -161,19 +164,34 @@ mod tests {
 
     #[test]
     fn windows_candidates_are_the_user_install_then_the_system_install() {
-        let candidates =
-            vscode_cli_candidates("windows", Some(Path::new("LOCAL")), Some(Path::new("PROGRAMFILES")));
+        let local = std::env::temp_dir().join("local-app-data");
+        let program_files = std::env::temp_dir().join("program-files");
+
+        let candidates = vscode_cli_candidates("windows", Some(&local), Some(&program_files));
 
         let tail = Path::new("Microsoft VS Code").join("bin").join("code.cmd");
-        assert_eq!(candidates.len(), 2);
-        assert_eq!(candidates[0], Path::new("LOCAL").join("Programs").join(&tail));
-        assert_eq!(candidates[1], Path::new("PROGRAMFILES").join(&tail));
+        assert_eq!(candidates, vec![local.join("Programs").join(&tail), program_files.join(&tail)]);
     }
 
     #[test]
     fn windows_candidates_skip_unset_environment_variables() {
+        let local = std::env::temp_dir().join("local-app-data");
+
         assert!(vscode_cli_candidates("windows", None, None).is_empty());
-        assert_eq!(vscode_cli_candidates("windows", Some(Path::new("LOCAL")), None).len(), 1);
+        assert_eq!(vscode_cli_candidates("windows", Some(&local), None).len(), 1);
+    }
+
+    // 空・相対パスの環境変数から作った候補は、GUIの作業ディレクトリ基準で存在を調べ、相対パスのまま返してしまう。
+    #[test]
+    fn windows_candidates_ignore_empty_and_relative_environment_values() {
+        let absolute = std::env::temp_dir().join("program-files");
+
+        let candidates = vscode_cli_candidates("windows", Some(Path::new("")), Some(Path::new("relative")));
+        assert!(candidates.is_empty());
+
+        let candidates = vscode_cli_candidates("windows", Some(Path::new("relative")), Some(&absolute));
+        assert_eq!(candidates.len(), 1);
+        assert!(candidates[0].starts_with(&absolute));
     }
 
     #[test]
