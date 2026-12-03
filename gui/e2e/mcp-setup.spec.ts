@@ -68,7 +68,9 @@ describe("MCP連携画面", () => {
     await waitForCommandContaining("codex mcp add masker-mcp -- ");
 
     await selectClient("VS Code");
-    await waitForCommandContaining("code.cmd --add-mcp ");
+    // VS Codeの既定のインストール先にあれば、その絶対パスで呼び、無ければcode.cmdを名指しする(どちらもcode.cmdを呼ぶ)。
+    await waitForCommandContaining("code.cmd");
+    await waitForCommandContaining(" --add-mcp ");
 
     await backToMainScreen();
   });

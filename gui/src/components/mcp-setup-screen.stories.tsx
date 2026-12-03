@@ -19,6 +19,7 @@ const LINUX_INFO: McpSetupInfo = {
   maskerPath: "/usr/bin/masker",
   os: "linux",
   ephemeralLocation: false,
+  vscodeCliPath: null,
 };
 
 const WINDOWS_INFO: McpSetupInfo = {
@@ -26,6 +27,7 @@ const WINDOWS_INFO: McpSetupInfo = {
   maskerPath: "C:\\Program Files\\SensitiveMasker\\masker.exe",
   os: "windows",
   ephemeralLocation: false,
+  vscodeCliPath: null,
 };
 
 const BASE_ARGS: McpSetupScreenProps = {
@@ -89,8 +91,30 @@ export const WindowsWithSpaces: Story = {
   },
 };
 
-// Windowsの VS Code は、本体のCode.exeでなく、コマンドラインの入口(code.cmd)を名指しする(PATHの並び順で、codeが本体に解決される環境がある)。
-export const WindowsVsCode: Story = {
+// Windowsの VS Code は、既定のインストール先でコマンドラインツールが見つかれば、その絶対パスで呼ぶ(PATHの並び順で、
+// codeが本体のCode.exeに解決される環境があるため)。
+export const WindowsVsCodeAtDefaultPath: Story = {
+  args: {
+    ...BASE_ARGS,
+    info: {
+      ...WINDOWS_INFO,
+      vscodeCliPath: "C:\\Users\\dummy\\AppData\\Local\\Programs\\Microsoft VS Code\\bin\\code.cmd",
+    },
+    client: "vscode",
+  },
+  render: (args) => <Stateful {...args} />,
+  play: async ({ canvas }) => {
+    const command = await canvas.findByTestId("mcp-register-command");
+    await expect(
+      command.textContent?.startsWith(
+        "& 'C:\\Users\\dummy\\AppData\\Local\\Programs\\Microsoft VS Code\\bin\\code.cmd' --add-mcp '"
+      )
+    ).toBe(true);
+  },
+};
+
+// 既定のインストール先に無いときは、PATHの解決に任せる。Windowsは、本体のCode.exeに当たらないよう、code.cmdを名指しする。
+export const WindowsVsCodeNotAtDefaultPath: Story = {
   args: { ...BASE_ARGS, info: WINDOWS_INFO, client: "vscode" },
   render: (args) => <Stateful {...args} />,
   play: async ({ canvas }) => {

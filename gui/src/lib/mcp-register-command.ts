@@ -49,11 +49,31 @@ function quotePwshJson(json: string): string {
   return quotePwsh(forCrt);
 }
 
+// VS Codeのコマンドラインツールの呼び出し方。既定のインストール先で見つかった絶対パスがあれば、それを呼ぶ。
+// Windowsの`code`は、PATH上のフォルダの並び順によっては、コマンドラインの入口(bin\code.cmd)でなく、本体のCode.exeに解決され、
+// Code.exeは--add-mcpを処理せず、何も書き込まずに終わる。既定の場所に無い(別の場所へ入れた)場合は、PATHの解決に任せ、
+// Windowsは、Code.exeに当たらないよう、拡張子付きのcode.cmdを名指しする。
+function vscodeProgram(os: McpOs, vscodeCliPath: string | null | undefined): string {
+  const windows = os === "windows";
+  const embeddable =
+    vscodeCliPath != null &&
+    vscodeCliPath !== "" &&
+    !CONTROL_CHARS.test(vscodeCliPath) &&
+    !(windows && vscodeCliPath.includes('"'));
+  if (embeddable) return windows ? `& ${quotePwsh(vscodeCliPath)}` : quoteSh(vscodeCliPath);
+  return windows ? "code.cmd" : "code";
+}
+
 /**
  * クライアントごとの登録コマンド。コマンドへ安全に埋め込めないパス(空・制御文字を含む・Windowsで二重引用符を含む)は、
  * 組み立てず、nullを返す。
  */
-export function buildRegisterCommand(client: McpClient, os: McpOs, binaryPath: string): string | null {
+export function buildRegisterCommand(
+  client: McpClient,
+  os: McpOs,
+  binaryPath: string,
+  vscodeCliPath?: string | null
+): string | null {
   if (binaryPath === "" || CONTROL_CHARS.test(binaryPath)) return null;
   const windows = os === "windows";
   if (windows && binaryPath.includes('"')) return null;
@@ -66,9 +86,7 @@ export function buildRegisterCommand(client: McpClient, os: McpOs, binaryPath: s
       return `codex mcp add ${MCP_SERVER_NAME} -- ${quotePath(binaryPath)}`;
     case "vscode": {
       const json = JSON.stringify({ name: MCP_SERVER_NAME, command: binaryPath });
-      // Windowsの`code`は、PATH上のフォルダの並び順によっては、コマンドラインの入口(bin\code.cmd)でなく、本体のCode.exeに
-      // 解決される。Code.exeは--add-mcpを処理せず、何も書き込まずに終わるため、入口のcode.cmdを名指しする。
-      return `${windows ? "code.cmd" : "code"} --add-mcp ${windows ? quotePwshJson(json) : quoteSh(json)}`;
+      return `${vscodeProgram(os, vscodeCliPath)} --add-mcp ${windows ? quotePwshJson(json) : quoteSh(json)}`;
     }
   }
 }
