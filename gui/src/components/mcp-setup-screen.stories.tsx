@@ -89,6 +89,16 @@ export const WindowsWithSpaces: Story = {
   },
 };
 
+// Windowsの VS Code は、本体のCode.exeでなく、コマンドラインの入口(code.cmd)を名指しする(PATHの並び順で、codeが本体に解決される環境がある)。
+export const WindowsVsCode: Story = {
+  args: { ...BASE_ARGS, info: WINDOWS_INFO, client: "vscode" },
+  render: (args) => <Stateful {...args} />,
+  play: async ({ canvas }) => {
+    const command = await canvas.findByTestId("mcp-register-command");
+    await expect(command.textContent?.startsWith("code.cmd --add-mcp '")).toBe(true);
+  },
+};
+
 // 「コピー」は、表示しているコマンドそのものを渡す。
 export const CopyPassesTheDisplayedCommand: Story = {
   args: { ...BASE_ARGS, onCopy: fn() },

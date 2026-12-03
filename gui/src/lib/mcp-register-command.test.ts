@@ -70,9 +70,9 @@ describe("VS Codeの登録コマンド", () => {
     );
   });
 
-  it("Windowsは、JSON中のバックスラッシュを\\\\にし、二重引用符を\\\"にして、PowerShellの一重引用符で囲む", () => {
+  it("Windowsは、本体のCode.exeに解決されないよう、code.cmdを名指しし、JSON中のバックスラッシュを\\\\にし、二重引用符を\\\"にして、PowerShellの一重引用符で囲む", () => {
     expect(buildRegisterCommand("vscode", "windows", WINDOWS_PATH)).toBe(
-      "code --add-mcp '{\\\"name\\\":\\\"masker-mcp\\\",\\\"command\\\":\\\"C:\\\\Users\\\\dummy\\\\AppData\\\\Local\\\\SensitiveMasker\\\\masker-mcp.exe\\\"}'"
+      "code.cmd --add-mcp '{\\\"name\\\":\\\"masker-mcp\\\",\\\"command\\\":\\\"C:\\\\Users\\\\dummy\\\\AppData\\\\Local\\\\SensitiveMasker\\\\masker-mcp.exe\\\"}'"
     );
   });
 
