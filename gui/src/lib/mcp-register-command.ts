@@ -66,7 +66,9 @@ export function buildRegisterCommand(client: McpClient, os: McpOs, binaryPath: s
       return `codex mcp add ${MCP_SERVER_NAME} -- ${quotePath(binaryPath)}`;
     case "vscode": {
       const json = JSON.stringify({ name: MCP_SERVER_NAME, command: binaryPath });
-      return `code --add-mcp ${windows ? quotePwshJson(json) : quoteSh(json)}`;
+      // Windowsの`code`は、PATH上のフォルダの並び順によっては、コマンドラインの入口(bin\code.cmd)でなく、本体のCode.exeに
+      // 解決される。Code.exeは--add-mcpを処理せず、何も書き込まずに終わるため、入口のcode.cmdを名指しする。
+      return `${windows ? "code.cmd" : "code"} --add-mcp ${windows ? quotePwshJson(json) : quoteSh(json)}`;
     }
   }
 }

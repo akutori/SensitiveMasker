@@ -68,7 +68,7 @@ describe("MCP連携画面", () => {
     await waitForCommandContaining("codex mcp add masker-mcp -- ");
 
     await selectClient("VS Code");
-    await waitForCommandContaining("code --add-mcp ");
+    await waitForCommandContaining("code.cmd --add-mcp ");
 
     await backToMainScreen();
   });
