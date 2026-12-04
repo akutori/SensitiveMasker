@@ -346,6 +346,11 @@ impl RuleProfile {
     pub fn rules(&self) -> &[Rule] {
         &self.rules
     }
+
+    /// 有効なルールを1件以上持つか。持たない(ルールが無い、または全て無効な)プロファイルは、何もマスクしない。
+    pub fn has_enabled_rules(&self) -> bool {
+        self.rules.iter().any(Rule::enabled)
+    }
 }
 
 impl TryFrom<RuleProfileDto> for RuleProfile {
@@ -882,5 +887,26 @@ mod tests {
     fn profile_name_containing_a_bidi_override_character_is_rejected() {
         let err = RuleProfile::new("p\u{202E}", None, vec![]).expect_err("双方向書式文字を含む名前は拒否されるはず");
         assert!(matches!(err, RuleProfileError::InvalidProfileName { .. }));
+    }
+
+    fn literal_rule(name: &str, enabled: bool) -> Rule {
+        Rule::new(name, PatternType::Literal, "p", Mode::Fixed, Some("v".to_string()), None, enabled, None).unwrap()
+    }
+
+    #[test]
+    fn a_profile_with_no_rules_has_no_enabled_rules() {
+        assert!(!RuleProfile::new("p", None, vec![]).unwrap().has_enabled_rules());
+    }
+
+    #[test]
+    fn a_profile_whose_rules_are_all_disabled_has_no_enabled_rules() {
+        let profile = RuleProfile::new("p", None, vec![literal_rule("a", false), literal_rule("b", false)]).unwrap();
+        assert!(!profile.has_enabled_rules());
+    }
+
+    #[test]
+    fn a_profile_with_one_enabled_rule_among_disabled_ones_has_enabled_rules() {
+        let profile = RuleProfile::new("p", None, vec![literal_rule("a", false), literal_rule("b", true)]).unwrap();
+        assert!(profile.has_enabled_rules());
     }
 }

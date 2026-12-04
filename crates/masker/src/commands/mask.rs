@@ -19,7 +19,7 @@ use std::io::{BufRead, Read, Write};
 use std::path::{Path, PathBuf};
 
 use encoding_rs::Encoding;
-use masking_core::{apply_compiled_profile, CompiledProfile, MappingStore};
+use masking_core::{apply_compiled_profile, CompiledProfile, MappingStore, RuleProfile};
 use profile_store::{AppPaths, ProfileStore};
 
 use crate::cli::MaskArgs;
@@ -119,6 +119,19 @@ fn warn_decode_errors(warn: &mut impl Write, context: &str, encoding: Option<&'s
         "警告: {context}を{encoding_name}として解釈できないバイト列が含まれていたため、該当部分を\
          置き換えて処理しました(その部分に含まれるはずの機微情報がマスクされない可能性があります)"
     )?;
+    Ok(())
+}
+
+/// 使うプロファイルに有効なルールが1件もないとき、入力が、そのまま(マスクされずに)出力されることを、標準エラー出力へ知らせる。
+/// 警告を出しても、処理は止めず、終了コードも変えない(結果は、そのまま返す)。プロファイル名は、機微でありうる、MCPでは、
+/// この警告が、外部のLLMへ渡る結果に入るため、含めない。
+fn warn_if_no_enabled_rules(warn: &mut impl Write, profile: &RuleProfile) -> Result<(), CliError> {
+    if !profile.has_enabled_rules() {
+        writeln!(
+            warn,
+            "警告: 使うプロファイルに有効なルールが1件もないため、入力はマスクされず、そのまま出力されます。"
+        )?;
+    }
     Ok(())
 }
 
@@ -270,6 +283,7 @@ pub(crate) fn run(args: &MaskArgs, store: &ProfileStore, app_paths: &AppPaths) -
     let compiled = CompiledProfile::compile(&profile);
     let mut mapping_store = MappingStore::new();
     let mut warn = std::io::stderr();
+    warn_if_no_enabled_rules(&mut warn, &profile)?;
     let encoding = args.encoding.as_deref().map(resolve_encoding).transpose()?;
 
     match resolve_mask_mode(args)? {
@@ -865,5 +879,55 @@ mod tests {
 
         assert!(matches!(err, CliError::Path(_)));
         assert!(!output.exists(), "検証を通過して実際に書き込まれてしまった");
+    }
+
+    fn profile_with(rules: Vec<Rule>) -> RuleProfile {
+        RuleProfile::new("p", None, rules).unwrap()
+    }
+
+    fn rule(name: &str, enabled: bool) -> Rule {
+        Rule::new(name, PatternType::Literal, "x", Mode::Fixed, Some("y".to_string()), None, enabled, None).unwrap()
+    }
+
+    #[test]
+    fn warns_when_the_profile_has_no_rules() {
+        let mut warn = Vec::new();
+
+        warn_if_no_enabled_rules(&mut warn, &profile_with(vec![])).unwrap();
+
+        let text = String::from_utf8(warn).unwrap();
+        assert!(text.starts_with("警告:"), "{text}");
+        assert!(text.contains("マスクされず"), "{text}");
+        assert!(text.ends_with('\n'), "1行で終わるはず: {text:?}");
+    }
+
+    #[test]
+    fn warns_when_every_rule_is_disabled() {
+        let mut warn = Vec::new();
+
+        warn_if_no_enabled_rules(&mut warn, &profile_with(vec![rule("a", false), rule("b", false)])).unwrap();
+
+        assert!(!warn.is_empty());
+    }
+
+    #[test]
+    fn does_not_warn_when_at_least_one_rule_is_enabled() {
+        let mut warn = Vec::new();
+
+        warn_if_no_enabled_rules(&mut warn, &profile_with(vec![rule("a", false), rule("b", true)])).unwrap();
+
+        assert!(warn.is_empty(), "{:?}", String::from_utf8_lossy(&warn));
+    }
+
+    // 警告は、標準エラー出力へ出し、結果(標準出力・ファイル)には混ぜない。MCPは、標準出力の内容を、AIへ返すため、混ぜると、
+    // マスク済みの出力と区別できなくなる。ここでは、警告の文章に、プロファイル名(機微でありうる)が含まれないことを確かめる。
+    #[test]
+    fn the_warning_does_not_contain_the_profile_name() {
+        let mut warn = Vec::new();
+        let profile = RuleProfile::new("secret-customer-name", None, vec![]).unwrap();
+
+        warn_if_no_enabled_rules(&mut warn, &profile).unwrap();
+
+        assert!(!String::from_utf8(warn).unwrap().contains("secret-customer-name"));
     }
 }
