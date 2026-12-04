@@ -154,7 +154,7 @@ export const NoEnabledRulesWarning: Story = {
   render: () => <DemoScreen initialProfiles={PROFILES} noEnabledRules />,
   play: async () => {
     await userEvent.click(await screen.findByRole("button", { name: "マスク実行 ->" }));
-    const message = await screen.findByText(/有効なルールが1件もないため、入力はマスクされず、そのまま出力されます/);
+    const message = await screen.findByText(/有効なルールが1件もないため、入力はマスクされず、そのまま出力されています/);
     await expect(message).toBeInTheDocument();
   },
 };

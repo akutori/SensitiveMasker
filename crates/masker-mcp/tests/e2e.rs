@@ -59,3 +59,41 @@ async fn run_masked_command_returns_a_well_formed_response() {
 
     client.cancel().await.unwrap();
 }
+
+/// `masker-mcp`を一時フォルダへ複製し、その隣に、警告を標準エラー出力へ出して標準入力をそのまま返す`masker`のスタンドインを置く
+/// (`masker-mcp`は、自分と同じフォルダの`masker`を、PATHより先に使うため、実際の`masker`が`target`にあっても、これが使われる)。
+#[cfg(unix)]
+fn masker_mcp_with_warning_masker() -> (tempfile::TempDir, std::path::PathBuf) {
+    use std::os::unix::fs::PermissionsExt;
+
+    let dir = tempfile::tempdir().unwrap();
+    let mcp = dir.path().join("masker-mcp");
+    std::fs::copy(masker_mcp_bin(), &mcp).unwrap();
+    let fake_masker = dir.path().join("masker");
+    std::fs::write(&fake_masker, "#!/bin/sh\necho '警告: テスト用の警告です' 1>&2\ncat\n").unwrap();
+    std::fs::set_permissions(&fake_masker, std::fs::Permissions::from_mode(0o755)).unwrap();
+    (dir, mcp)
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn puts_the_maskers_warning_at_the_start_of_the_tool_result() {
+    let (_dir, mcp) = masker_mcp_with_warning_masker();
+    let client = ().serve(TokioChildProcess::new(Command::new(&mcp)).unwrap()).await.unwrap();
+
+    let result = client
+        .call_tool(
+            CallToolRequestParams::new("run_masked_command")
+                .with_arguments(serde_json::json!({ "command": "echo dummy-output" }).as_object().unwrap().clone()),
+        )
+        .await
+        .unwrap();
+
+    assert_ne!(result.is_error, Some(true), "警告は、失敗ではない: {result:?}");
+    let text = serde_json::to_string(&result.content).unwrap();
+    let warning_at = text.find("[masker-mcp: 警告: テスト用の警告です]").expect("警告が結果に入るはず");
+    let output_at = text.find("dummy-output").expect("出力は、そのまま返るはず");
+    assert!(warning_at < output_at, "警告は、出力より前にある: {text}");
+
+    client.cancel().await.unwrap();
+}
