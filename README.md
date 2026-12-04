@@ -118,7 +118,7 @@ cargo build -p masker-mcp --release
 ```
 
 提供するツールは`run_masked_command`(任意のシェルコマンドを実行し、標準出力を`masker`でマスクしてから返す)のみです。
-GUIの「MCP連携」画面(メイン画面のボタン、またはトレイメニュー)で、Claude Code・Codex・VS Codeへの登録コマンドを、実行ファイルの絶対パス入りで表示・コピーできます。
+GUIの「MCP連携」画面(メイン画面のボタン、またはトレイメニュー)で、Claude Code・Codex・VS Codeへの登録コマンドを、実行ファイルの絶対パス入りで表示・コピーできます。AIエージェントに`run_masked_command`を使わせる、指示ファイル(`CLAUDE.md`など)用の指示文も表示されます。
 手動での登録方法・引数の詳細は [docs/mcp/README.md](docs/mcp/README.md) を参照してください。
 
 ## 開発

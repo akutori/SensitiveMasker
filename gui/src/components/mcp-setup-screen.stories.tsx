@@ -101,7 +101,11 @@ export const AgentInstructions: Story = {
     await expect(await canvas.findByTestId("mcp-instructions")).toHaveTextContent("run_masked_command");
     await expect(canvas.getByTestId("mcp-instruction-targets")).toHaveTextContent("~/.claude/CLAUDE.md");
     // 登録の手順に、指示文を貼る手順がある。
-    await expect(canvas.getByText("AIエージェントの指示ファイルに、下の指示文を貼り付けます。")).toBeInTheDocument();
+    await expect(
+      canvas.getByText("下の「AIエージェントへの指示文」を、指示ファイル(CLAUDE.md)に貼り付けます。")
+    ).toBeInTheDocument();
+    // 指示文は、このツールを使う対象と、対象外(副作用のあるコマンド)を示す。
+    await expect(canvas.getByTestId("mcp-instructions")).toHaveTextContent("対象外");
   },
 };
 
@@ -123,6 +127,9 @@ export const AgentInstructionTargetsFollowTheClient: Story = {
     await userEvent.click(canvas.getByRole("combobox", { name: "お使いのAIエージェントを選びます。" }));
     await userEvent.click(await within(document.body).findByRole("option", { name: "VS Code" }));
     await expect(targets).toHaveTextContent(".github/copilot-instructions.md");
+    await expect(within(targets).getAllByRole("listitem")[0]).toHaveTextContent("全プロジェクト共通");
+    // 手順の、指示ファイルの名前も、選んだAIエージェントのものになる。
+    await expect(canvas.getByText(/指示ファイル\(copilot-instructions\.md\)に貼り付けます/)).toBeInTheDocument();
   },
 };
 
