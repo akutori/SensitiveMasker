@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect, screen } from "storybook/test";
 import { Button } from "@/components/ui/button";
 import {
   MatchCountConfirmDialog,
@@ -76,5 +77,36 @@ export const OpenByDefault: Story = {
     onOpenChange: () => {},
     onConfirm: () => {},
     rows: ROWS_WITH_ZERO,
+  },
+};
+
+// 有効なルールが1件もないときは、マスクされていないことを、ダイアログの中で、強調して示す(保存すると、元の内容が、そのまま保存される)。
+export const NoEnabledRules: Story = {
+  args: {
+    open: true,
+    onOpenChange: () => {},
+    onConfirm: () => {},
+    rows: [],
+    noEnabledRules: true,
+  },
+  play: async () => {
+    const alert = await screen.findByRole("alert");
+    await expect(alert).toHaveTextContent("有効なルールが1件もないため、マスクされていません");
+    await expect(alert).toHaveTextContent("元の内容がそのまま保存されます");
+  },
+};
+
+// 有効なルールがあれば、この注意は出さない。
+export const EnabledRulesHaveNoNoEnabledRulesNotice: Story = {
+  args: {
+    open: true,
+    onOpenChange: () => {},
+    onConfirm: () => {},
+    rows: ROWS_ALL_MATCHED,
+    noEnabledRules: false,
+  },
+  play: async () => {
+    await screen.findByText("直接変換マッチ件数確認");
+    await expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   },
 };

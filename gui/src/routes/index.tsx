@@ -18,7 +18,7 @@ import { createImportPassphraseHandlers } from "@/lib/import-passphrase-handlers
 import { isExportImportError } from "@/lib/profile-ipc";
 import { openFileDialog, saveFileDialog } from "@/lib/file-dialog";
 import { getAppVersion } from "@/lib/app-info-ipc";
-import { notifyNoEnabledRules } from "@/lib/no-enabled-rules-notice";
+import { hasNoEnabledRules } from "@/lib/no-enabled-rules-notice";
 import { maskText } from "@/lib/masking-ipc";
 import { readTextFile, writeTextFile } from "@/lib/text-file-ipc";
 import { useOnHiddenToTray } from "@/lib/use-on-hidden-to-tray";
@@ -42,7 +42,7 @@ type DialogState =
   | { kind: "newProfile" }
   | { kind: "fileImportChoice"; sourcePath: string; content: string }
   | { kind: "overwriteConfirm"; content: string }
-  | { kind: "matchCountConfirm"; rows: MatchCountRow[]; maskedText: string; sourcePath: string }
+  | { kind: "matchCountConfirm"; rows: MatchCountRow[]; noEnabledRules: boolean; maskedText: string; sourcePath: string }
   | { kind: "importPassphrase"; session: number; sourcePath: string; fileName: string }
   | { kind: "importKeyFile"; session: number; sourcePath: string; fileName: string }
   | { kind: "importConfirm"; rows: ImportPreviewRow[]; passphraseTrimmed: boolean };
@@ -384,14 +384,13 @@ function MainRoute() {
               content
             );
             if (maskAndSaveGeneration.current !== generation) return;
-            notifyNoEnabledRules(rules);
             const rows: MatchCountRow[] = rules
               .filter((r) => r.enabled)
               .map((rule) => ({
                 ruleName: rule.name,
                 matchCount: matchCounts.find((m) => m.ruleName === rule.name)?.count ?? 0,
               }));
-            setDialog({ kind: "matchCountConfirm", rows, maskedText, sourcePath });
+            setDialog({ kind: "matchCountConfirm", rows, noEnabledRules: hasNoEnabledRules(rules), maskedText, sourcePath });
           } catch (error) {
             if (maskAndSaveGeneration.current !== generation) return;
             // 失敗時は確認ダイアログを開かない(成功したように見せない)。
@@ -417,6 +416,7 @@ function MainRoute() {
         open={dialog.kind === "matchCountConfirm"}
         onOpenChange={(open) => !open && closeDialog()}
         rows={dialog.kind === "matchCountConfirm" ? dialog.rows : []}
+        noEnabledRules={dialog.kind === "matchCountConfirm" && dialog.noEnabledRules}
         onConfirm={async () => {
           if (dialog.kind !== "matchCountConfirm") return;
           const { maskedText, sourcePath } = dialog;

@@ -81,7 +81,11 @@ impl MaskerMcp {
 fn build_result_text(result: PipedExecutionResult) -> String {
     let mut text = String::new();
     if let Some(warning) = &result.second_stage_warning {
-        let warning = warning.strip_prefix("警告:").map(str::trim_start).unwrap_or(warning);
+        let warning = warning
+            .lines()
+            .map(|line| line.strip_prefix("警告:").map(str::trim_start).unwrap_or(line))
+            .collect::<Vec<_>>()
+            .join("\n");
         text.push_str(&format!("[masker-mcp: 警告: {warning}]\n\n"));
     }
     text.push_str(&result.output);
@@ -217,5 +221,16 @@ mod tests {
         assert!(text.find("警告").unwrap() < output_pos, "{text}");
         assert!(text.find("タイムアウト").unwrap() > output_pos, "{text}");
         assert!(text.find("大きすぎる").unwrap() > output_pos, "{text}");
+    }
+
+    // 警告が複数行(maskerの警告が、続けて出る)でも、各行の先頭の「警告:」を、重ねない。
+    #[test]
+    fn the_warning_prefix_is_removed_from_every_line() {
+        let mut r = result("out");
+        r.second_stage_warning = Some("警告: 1行目\n警告: 2行目".to_string());
+
+        let text = build_result_text(r);
+
+        assert!(text.starts_with("[masker-mcp: 警告: 1行目\n2行目]"), "{text}");
     }
 }

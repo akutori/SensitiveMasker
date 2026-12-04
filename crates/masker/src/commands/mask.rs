@@ -127,11 +127,12 @@ fn warn_decode_errors(warn: &mut impl Write, context: &str, encoding: Option<&'s
 /// この警告が、外部のLLMへ渡る結果に入るため、含めない。
 fn warn_if_no_enabled_rules(warn: &mut impl Write, profile: &RuleProfile) -> Result<(), CliError> {
     if !profile.has_enabled_rules() {
-        writeln!(
+        // 警告は、書き込みに失敗しても、処理を止めない(標準エラー出力が閉じていても、結果は返す)。
+        let _ = writeln!(
             warn,
             "警告: 使うプロファイルに有効なルールが1件もないため、入力(コマンドの出力など)はマスクされず、そのまま出力されます。\
              機微情報が含まれうるため、外部へ貼らず、ルールを追加・有効にしてから、やり直してください。"
-        )?;
+        );
     }
     Ok(())
 }
@@ -284,10 +285,12 @@ pub(crate) fn run(args: &MaskArgs, store: &ProfileStore, app_paths: &AppPaths) -
     let compiled = CompiledProfile::compile(&profile);
     let mut mapping_store = MappingStore::new();
     let mut warn = std::io::stderr();
-    warn_if_no_enabled_rules(&mut warn, &profile)?;
     let encoding = args.encoding.as_deref().map(resolve_encoding).transpose()?;
+    // 引数が不正なときは、そのまま出力される結果が無いため、警告は、引数の検証を通ってから出す。
+    let mode = resolve_mask_mode(args)?;
+    warn_if_no_enabled_rules(&mut warn, &profile)?;
 
-    match resolve_mask_mode(args)? {
+    match mode {
         MaskMode::OneShotStdio => run_one_shot(
             &mut std::io::stdin().lock(),
             &mut std::io::stdout().lock(),

@@ -27,6 +27,8 @@ export interface MatchCountConfirmDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   rows: MatchCountRow[];
+  /** 有効なルールが1件もない(ルールが無い、または全て無効)。マスクされていないため、その旨を、ダイアログの中で示す。 */
+  noEnabledRules?: boolean;
   onConfirm: () => void;
 }
 
@@ -34,6 +36,7 @@ export function MatchCountConfirmDialog({
   open,
   onOpenChange,
   rows,
+  noEnabledRules,
   onConfirm,
 }: MatchCountConfirmDialogProps) {
   const zeroCountRules = rows.filter((row) => row.matchCount === 0);
@@ -68,6 +71,12 @@ export function MatchCountConfirmDialog({
             ))}
           </TableBody>
         </Table>
+
+        {noEnabledRules && (
+          <p className="text-sm font-bold" role="alert">
+            注意: このプロファイルには有効なルールが1件もないため、マスクされていません。このまま保存すると、元の内容がそのまま保存されます。「いいえ」を選択し、ルール設定を見直してください。
+          </p>
+        )}
 
         {zeroCountRules.length > 0 && (
           <p className="text-sm font-bold">
