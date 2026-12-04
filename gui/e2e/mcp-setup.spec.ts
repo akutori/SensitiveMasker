@@ -85,6 +85,20 @@ describe("MCP連携画面", () => {
     await backToMainScreen();
   });
 
+  it("AIエージェントへの指示文が表示され、「指示文をコピー」を押すと、成功のトーストが出る", async () => {
+    await completeInitialSetup();
+    await openMcpSetupFromMainScreen();
+
+    const instructions = await $('[data-testid="mcp-instructions"]');
+    await instructions.waitForExist({ timeout: 10000 });
+    expect(await instructions.getText()).toContain("run_masked_command");
+
+    await (await $("button=指示文をコピー")).click();
+    await $("div*=指示文をコピーしました").waitForExist({ timeout: 10000 });
+
+    await backToMainScreen();
+  });
+
   it("トレイメニューの「MCP連携」と同じ通知(open-mcp-setup)を受けると、メイン画面から、この画面へ遷移する", async () => {
     await completeInitialSetup();
 
