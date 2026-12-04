@@ -16,7 +16,8 @@ struct StoredSettings {
 pub struct InstanceSettingsPath(PathBuf);
 
 impl InstanceSettingsPath {
-    /// profile-store::paths::AppPaths::resolve()と同じ`dirs::data_dir()`+bundle identifier配下。
+    /// `dirs::data_dir()`+bundle identifier配下。profile-storeの保存先(Windowsは、AppDataの外)とは別の場所に置く:
+    /// 機微でない設定で、GUIだけが読み、MSIXパッケージのアプリから起動されるプロセスは読まないため、AppDataのままでよい。
     /// SENSITIVEMASKER_DATA_DIRが設定されていればそこを使う(profiles::resolve_pathsと同じ、
     /// E2Eテストが実ユーザーの設定ファイルを書き換えないためのdebug build専用の迂回路。
     /// release buildではこの分岐自体が存在しない)。

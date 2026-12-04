@@ -13,7 +13,7 @@ export function InitialSetupScreen({ onStart }: InitialSetupScreenProps) {
           初めての起動です。マスキングルールを保存するための、暗号化されたローカルデータベースを作成します。
         </p>
         <div className="mt-6 rounded-md border bg-muted p-4 text-sm">
-          保存先: OS標準のアプリデータフォルダ(Windowsの場合はAppDataフォルダ配下)。復号用の鍵はデータベースとは別ファイルに分離し、所有ユーザーのみアクセスできるよう保護されます。
+          保存先: Windowsはユーザーフォルダ直下の「.sensitivemasker」、macOS・Linuxは、OS標準のアプリデータフォルダ。復号用の鍵はデータベースとは別ファイルに分離し、所有ユーザーのみアクセスできるよう保護されます。
         </div>
         <div className="mt-8 flex justify-end">
           <Button onClick={onStart}>始める</Button>

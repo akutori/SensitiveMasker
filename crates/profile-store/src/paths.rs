@@ -3,13 +3,16 @@
 
 use std::path::{Path, PathBuf};
 
-/// Tauri GUI側の`app_data_dir()`(`dirs::data_dir().join(identifier)`)と同じ値になるよう、
-/// GUI側の`tauri.conf.json`の`identifier`にも必ずこの文字列を設定する。
+/// Windows以外の保存先(`dirs::data_dir().join(identifier)`)になる。GUI側の`tauri.conf.json`の`identifier`にも、
+/// 必ずこの文字列を設定する。
 const BUNDLE_IDENTIFIER: &str = "io.github.akutori.sensitivemasker";
+
+/// Windowsの保存先(ユーザーフォルダ直下)のフォルダ名。
+const WINDOWS_DATA_DIR_NAME: &str = ".sensitivemasker";
 
 #[derive(Debug, thiserror::Error)]
 pub enum PathError {
-    #[error("OS標準のデータディレクトリを解決できませんでした")]
+    #[error("データの保存先を解決できませんでした")]
     UnknownDataDir,
     #[error("ネットワークパスや特殊な形式のパスは指定できません")]
     SpecialForm,
@@ -29,9 +32,7 @@ pub struct AppPaths {
 
 impl AppPaths {
     pub fn resolve() -> Result<Self, PathError> {
-        let base = dirs::data_dir()
-            .ok_or(PathError::UnknownDataDir)?
-            .join(BUNDLE_IDENTIFIER);
+        let base = data_dir_for(std::env::consts::OS, dirs::data_dir(), dirs::home_dir())?;
         Ok(Self::at(base))
     }
 
@@ -75,6 +76,19 @@ impl AppPaths {
             }
         }
         Ok(())
+    }
+}
+
+/// OSごとの、鍵ファイル・DBファイルの保存先フォルダ。
+///
+/// Windowsは、AppDataの外(ユーザーフォルダ直下)にする。MSIXパッケージのアプリ(Claudeデスクトップ)から起動された
+/// プロセスは、AppDataへの新規作成が、そのアプリ専用の場所へ振り向けられるため、AppDataに置くと、GUIと別のデータを読む。
+/// ユーザーフォルダ直下は、振り向けの対象外である。それ以外のOSは、OS標準のアプリデータフォルダ配下にする。
+fn data_dir_for(os: &str, data_dir: Option<PathBuf>, home_dir: Option<PathBuf>) -> Result<PathBuf, PathError> {
+    if os == "windows" {
+        Ok(home_dir.ok_or(PathError::UnknownDataDir)?.join(WINDOWS_DATA_DIR_NAME))
+    } else {
+        Ok(data_dir.ok_or(PathError::UnknownDataDir)?.join(BUNDLE_IDENTIFIER))
     }
 }
 
@@ -123,6 +137,56 @@ mod tests {
     fn normalize_and_reject_special_forms_rejects_unc_paths() {
         let err = normalize_and_reject_special_forms(r"\\server\share\export.smx").unwrap_err();
         assert!(matches!(err, PathError::SpecialForm));
+    }
+
+    fn p(path: &str) -> Option<PathBuf> {
+        Some(PathBuf::from(path))
+    }
+
+    #[test]
+    fn windows_uses_a_folder_directly_under_the_user_folder() {
+        let dir = data_dir_for("windows", p("C:/Users/dummy/AppData/Roaming"), p("C:/Users/dummy")).unwrap();
+
+        assert_eq!(dir, PathBuf::from("C:/Users/dummy").join(".sensitivemasker"));
+    }
+
+    // AppDataの下は、MSIXパッケージのアプリから起動されたプロセスで、専用の場所へ振り向けられる。
+    #[test]
+    fn windows_never_uses_the_app_data_dir() {
+        let dir = data_dir_for("windows", p("C:/Users/dummy/AppData/Roaming"), p("C:/Users/dummy")).unwrap();
+
+        assert!(!dir.to_string_lossy().contains("AppData"), "{dir:?}");
+    }
+
+    #[test]
+    fn windows_fails_when_the_user_folder_is_unknown_even_if_the_app_data_dir_is_known() {
+        let err = data_dir_for("windows", p("C:/Users/dummy/AppData/Roaming"), None).unwrap_err();
+
+        assert!(matches!(err, PathError::UnknownDataDir));
+    }
+
+    #[test]
+    fn other_oses_use_the_bundle_identifier_under_the_os_data_dir() {
+        for os in ["macos", "linux"] {
+            let dir = data_dir_for(os, p("/home/dummy/.local/share"), p("/home/dummy")).unwrap();
+
+            assert_eq!(dir, PathBuf::from("/home/dummy/.local/share").join("io.github.akutori.sensitivemasker"), "{os}");
+        }
+    }
+
+    #[test]
+    fn other_oses_fail_when_the_os_data_dir_is_unknown_even_if_the_user_folder_is_known() {
+        let err = data_dir_for("linux", None, p("/home/dummy")).unwrap_err();
+
+        assert!(matches!(err, PathError::UnknownDataDir));
+    }
+
+    #[test]
+    fn resolve_places_the_key_and_the_db_in_the_resolved_folder() {
+        let paths = AppPaths::at(data_dir_for("windows", None, p("C:/Users/dummy")).unwrap());
+
+        assert_eq!(paths.key_path, PathBuf::from("C:/Users/dummy/.sensitivemasker/key.bin"));
+        assert_eq!(paths.db_path, PathBuf::from("C:/Users/dummy/.sensitivemasker/profiles.db"));
     }
 
     #[test]

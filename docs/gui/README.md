@@ -4,7 +4,7 @@ GUI(Tauri)が提供する画面と機能の一覧。ビルド・起動方法は[
 
 ## 初回セットアップ
 
-初回起動時のみ表示される。「始める」を押すと、鍵ファイルと暗号化データベースをOS標準のアプリデータフォルダに作成する(CLIの`masker init`と同じ処理)。2回目以降の起動では表示されない。
+初回起動時のみ表示される。「始める」を押すと、鍵ファイルと暗号化データベースを、Windowsはユーザーフォルダ直下の`.sensitivemasker`(`%USERPROFILE%\.sensitivemasker`)、macOS・Linuxは、OS標準のアプリデータフォルダに作成する(CLIの`masker init`と同じ処理)。Windowsで、AppDataの外にするのは、Claudeデスクトップ(MSIXパッケージのアプリ)から起動された`masker-mcp`・`masker`が、AppDataへの新規作成を専用の場所へ振り向けられ、GUIと別のデータを読むのを避けるため。2回目以降の起動では表示されない。
 
 ## メイン画面
 
