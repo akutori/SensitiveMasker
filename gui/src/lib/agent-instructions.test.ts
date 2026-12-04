@@ -8,8 +8,11 @@ import {
 } from "./agent-instructions";
 import { MCP_CLIENTS } from "./mcp-register-command";
 
-const MCP_DOC = readFileSync(new URL("../../../docs/mcp/README.md", import.meta.url), "utf8");
-const SERVER_RS = readFileSync(new URL("../../../crates/masker-mcp/src/server.rs", import.meta.url), "utf8");
+// WindowsでGitの改行変換(core.autocrlf)が有効だと、ファイルの改行がCRLFになる。複数行の一致を取るため、LFにそろえて読む。
+const readLf = (relativePath: string) => readFileSync(new URL(relativePath, import.meta.url), "utf8").replace(/\r\n/g, "\n");
+
+const MCP_DOC = readLf("../../../docs/mcp/README.md");
+const SERVER_RS = readLf("../../../crates/masker-mcp/src/server.rs");
 
 // 指示文は、masker-mcpのツール名・引数名を、そのまま書く。実装側だけが変わると、指示文が、存在しないツールや引数を指す。
 describe("指示文と、masker-mcpの実装(server.rs)の一致", () => {
@@ -21,6 +24,12 @@ describe("指示文と、masker-mcpの実装(server.rs)の一致", () => {
   it.each(AGENT_INSTRUCTIONS_PARAMETER_NAMES)("指示文が示す引数「%s」は、実装の引数と一致する", (name) => {
     expect(AGENT_INSTRUCTIONS).toContain(`\`${name}\``);
     expect(SERVER_RS).toMatch(new RegExp(`pub ${name}: `));
+  });
+
+  it("指示文が示すタイムアウトの既定値(秒)は、実装の既定値と一致する", () => {
+    const match = SERVER_RS.match(/const DEFAULT_TIMEOUT_SECONDS: u64 = (\d+);/);
+    expect(match, "server.rsにDEFAULT_TIMEOUT_SECONDSが見つからない").not.toBeNull();
+    expect(AGENT_INSTRUCTIONS).toContain(`省略すると${match?.[1]}秒で打ち切られます`);
   });
 
   it("実装の引数のうち、指示文に書かない引数(profile)は、指示文に出てこない", () => {

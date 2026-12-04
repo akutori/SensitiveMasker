@@ -7,7 +7,7 @@ import {
   buildRegisterCommand,
   type McpClient,
 } from "@/lib/mcp-register-command";
-import { AGENT_INSTRUCTIONS, AGENT_INSTRUCTION_TARGETS } from "@/lib/agent-instructions";
+import { AGENT_INSTRUCTIONS, AGENT_INSTRUCTION_FILE_NAMES, AGENT_INSTRUCTION_TARGETS } from "@/lib/agent-instructions";
 import type { McpSetupInfo } from "@/lib/mcp-setup-ipc";
 import { MCP_MANUAL_URL, RELEASES_URL } from "@/lib/project-links";
 
@@ -141,12 +141,12 @@ export function McpSetupScreen({
                 {MCP_CLIENT_SCOPE_NOTES[client]}
               </p>
             </li>
-            <li>下に表示された登録コマンドを、コピーします。</li>
+            <li>下の「登録コマンド」を、コピーします。</li>
             <li>{shellName(info)}に貼り付けて、Enterキーを押します。</li>
-          <li>AIエージェントの指示ファイルに、下の指示文を貼り付けます。</li>
+            <li>下の「AIエージェントへの指示文」を、指示ファイル({AGENT_INSTRUCTION_FILE_NAMES[client]})に貼り付けます。</li>
           </ol>
           <p className="mt-2 text-sm">
-            <Lines lines={["コマンドを実行すると、登録されます。", "実行するまでは、設定は何も変わりません。"]} />
+            <Lines lines={["手順3で、コマンドを実行すると、登録されます。", "実行するまでは、設定は何も変わりません。"]} />
           </p>
         </section>
       )}
@@ -164,8 +164,8 @@ export function McpSetupScreen({
             AIエージェントへの指示文
           </h2>
           <div className="mt-1 space-y-1 text-sm">
-            <p>登録しただけでは、AIエージェントが、このツールを選ぶとは限りません。</p>
-            <p>次の指示文を、指示ファイルに貼り付けてください。</p>
+            <p>登録しただけでは、AIエージェントは、マスクされない通常のツールで、コマンドを実行することがあります。</p>
+            <p>次の指示文を、指示ファイルに貼り付けると、このツールが使われやすくなります。</p>
           </div>
           <ul className="mt-1 list-disc space-y-0.5 pl-5 text-sm" data-testid="mcp-instruction-targets">
             {AGENT_INSTRUCTION_TARGETS[client].map((target) => (
