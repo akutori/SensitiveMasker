@@ -7,7 +7,7 @@ use rmcp::handler::server::wrapper::Parameters;
 use rmcp::model::{CallToolResult, ContentBlock};
 use rmcp::{schemars, tool, tool_router, ErrorData as McpError};
 
-use crate::executor::run_piped;
+use crate::executor::{run_piped, PipedExecutionResult};
 use crate::masker_path::resolve_masker_path;
 
 const DEFAULT_TIMEOUT_SECONDS: u64 = 300;
@@ -72,16 +72,26 @@ impl MaskerMcp {
             ))]));
         }
 
-        let mut text = result.output;
-        if result.timed_out {
-            text.push_str("\n\n[masker-mcp: タイムアウトにより打ち切りました]");
-        }
-        if result.truncated {
-            text.push_str("\n\n[masker-mcp: 出力が大きすぎるため打ち切りました]");
-        }
-
-        Ok(CallToolResult::success(vec![ContentBlock::text(text)]))
+        Ok(CallToolResult::success(vec![ContentBlock::text(build_result_text(result))]))
     }
+}
+
+/// ツールの結果の文章。maskerの警告(有効なルールが無い・入力の変換エラーなど)は、先頭に付ける(長い出力の先頭で、AIが、確実に
+/// 気づけるようにするため)。タイムアウト・出力の上限の知らせは、出力の後に付ける。
+fn build_result_text(result: PipedExecutionResult) -> String {
+    let mut text = String::new();
+    if let Some(warning) = &result.second_stage_warning {
+        let warning = warning.strip_prefix("警告:").map(str::trim_start).unwrap_or(warning);
+        text.push_str(&format!("[masker-mcp: 警告: {warning}]\n\n"));
+    }
+    text.push_str(&result.output);
+    if result.timed_out {
+        text.push_str("\n\n[masker-mcp: タイムアウトにより打ち切りました]");
+    }
+    if result.truncated {
+        text.push_str("\n\n[masker-mcp: 出力が大きすぎるため打ち切りました]");
+    }
+    text
 }
 
 fn resolve_timeout_seconds(requested: Option<u64>) -> u64 {
@@ -155,5 +165,57 @@ mod tests {
             build_masker_args(Some("work"), Some("shift-jis")),
             vec!["mask", "--stream", "--profile", "work", "--encoding", "shift-jis"]
         );
+    }
+
+    fn result(output: &str) -> PipedExecutionResult {
+        PipedExecutionResult {
+            output: output.to_string(),
+            timed_out: false,
+            truncated: false,
+            second_stage_error: None,
+            second_stage_warning: None,
+        }
+    }
+
+    #[test]
+    fn the_result_text_is_just_the_output_when_there_is_nothing_to_add() {
+        assert_eq!(build_result_text(result("masked output")), "masked output");
+    }
+
+    // 警告は、先頭に付ける(長い出力の先頭で、AIが、確実に気づけるようにするため)。
+    #[test]
+    fn a_warning_is_placed_before_the_output() {
+        let mut r = result("unmasked output");
+        r.second_stage_warning = Some("警告: 有効なルールが1件もありません".to_string());
+
+        let text = build_result_text(r);
+
+        assert!(text.starts_with("[masker-mcp: 警告: "), "{text}");
+        assert!(text.contains("有効なルールが1件もありません"), "{text}");
+        assert!(text.ends_with("unmasked output"), "{text}");
+    }
+
+    // maskerの警告の文章は、先頭に「警告:」を持つため、二重にしない。
+    #[test]
+    fn the_warning_prefix_is_not_duplicated() {
+        let mut r = result("out");
+        r.second_stage_warning = Some("警告: テスト".to_string());
+
+        assert!(!build_result_text(r).contains("警告: 警告:"));
+    }
+
+    #[test]
+    fn the_timeout_and_truncation_notices_still_follow_the_output() {
+        let mut r = result("out");
+        r.timed_out = true;
+        r.truncated = true;
+        r.second_stage_warning = Some("警告: w".to_string());
+
+        let text = build_result_text(r);
+
+        let output_pos = text.find("out").unwrap();
+        assert!(text.find("警告").unwrap() < output_pos, "{text}");
+        assert!(text.find("タイムアウト").unwrap() > output_pos, "{text}");
+        assert!(text.find("大きすぎる").unwrap() > output_pos, "{text}");
     }
 }

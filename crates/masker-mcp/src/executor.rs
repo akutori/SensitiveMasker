@@ -21,6 +21,10 @@ pub(crate) struct PipedExecutionResult {
     pub truncated: bool,
     /// 2段目のプログラムが(タイムアウトによるkillではなく)自ら非0で終了した場合の標準エラー出力。
     pub second_stage_error: Option<String>,
+    /// 2段目のプログラムが、結果を返しながら、標準エラー出力に出した警告(maskerの、ルールが無い・入力の変換エラーなど)。
+    /// タイムアウト・出力の上限で打ち切った場合も、それまでに出た分を返す。空なら`None`。非0で終了した場合は、
+    /// `second_stage_error`に入れるため、ここは`None`。
+    pub second_stage_warning: Option<String>,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -191,6 +195,19 @@ fn kill_second_child(child: &mut std::process::Child) {
     let _ = child.kill();
 }
 
+fn read_stderr(child: &mut std::process::Child) -> String {
+    let mut text = String::new();
+    if let Some(mut stderr) = child.stderr.take() {
+        let _ = stderr.read_to_string(&mut text);
+    }
+    text
+}
+
+fn non_empty_trimmed(text: String) -> Option<String> {
+    let trimmed = text.trim();
+    (!trimmed.is_empty()).then(|| trimmed.to_string())
+}
+
 /// `shell_command`をシェル経由で起動し、その標準出力を`second_program`(+`second_args`)の
 /// 標準入力へ直接パイプする。`second_program`の標準出力を、`timeout`に達するか両プロセスの
 /// 標準出力が終わるまで収集する。出力は`MAX_OUTPUT_BYTES`で上限を設け、タイムアウトとは
@@ -286,13 +303,14 @@ async fn run_piped_with_limit(
         timed_out = true;
     }
 
-    let second_stage_error = if timed_out || truncated {
+    // 2段目を終えた(終了確認またはkillして回収した)後に、標準エラー出力を読む。書き込み側の端が閉じているため、最後まで読める。
+    let (second_stage_error, second_stage_warning) = if timed_out || truncated {
         kill_first_child_tree(&mut first_child);
         kill_second_child(&mut second_child);
         let _ = first_child.wait();
         let _ = second_child.wait();
         let _ = reader_thread.join();
-        None
+        (None, non_empty_trimmed(read_stderr(&mut second_child)))
     } else {
         // ここに来る時点で1段目は既にwait_untilで終了確認済みのため、以降のwait()は
         // 実行中のプロセスをブロッキングで待つものではなく、既に終了したプロセスの
@@ -300,20 +318,15 @@ async fn run_piped_with_limit(
         let _ = first_child.wait();
         let status = second_child.wait();
         let _ = reader_thread.join();
+        let stderr_text = read_stderr(&mut second_child);
         match status {
-            Ok(status) if !status.success() => {
-                let mut stderr_text = String::new();
-                if let Some(mut stderr) = second_child.stderr.take() {
-                    let _ = stderr.read_to_string(&mut stderr_text);
-                }
-                Some(stderr_text)
-            }
-            _ => None,
+            Ok(status) if !status.success() => (Some(stderr_text), None),
+            _ => (None, non_empty_trimmed(stderr_text)),
         }
     };
 
     let output = String::from_utf8_lossy(&collected).into_owned();
-    Ok(PipedExecutionResult { output, timed_out, truncated, second_stage_error })
+    Ok(PipedExecutionResult { output, timed_out, truncated, second_stage_error, second_stage_warning })
 }
 
 #[cfg(test)]
@@ -659,5 +672,42 @@ mod tests {
         let _ = child.wait();
 
         assert!(exit.is_none(), "グループのkillが成功したのに、直接の子が別に落とされた: {exit:?}");
+    }
+
+    // 2段目の標準エラー出力へ警告を出し、標準入力は、そのまま標準出力へ返すスタンドイン(maskerの警告の模擬)。
+    #[cfg(unix)]
+    fn warning_then_cat_args(warning: &str) -> Vec<String> {
+        vec!["-c".to_string(), format!("echo '{warning}' 1>&2; cat")]
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn returns_the_second_stage_stderr_as_a_warning_when_it_exits_successfully() {
+        let result = run_piped("echo hello", "sh", &warning_then_cat_args("warn-text"), Duration::from_secs(5))
+            .await
+            .unwrap();
+
+        assert!(result.output.contains("hello"), "{:?}", result.output);
+        assert_eq!(result.second_stage_warning.as_deref(), Some("warn-text"));
+        assert!(result.second_stage_error.is_none());
+    }
+
+    #[tokio::test]
+    async fn has_no_warning_when_the_second_stage_writes_nothing_to_stderr() {
+        let result = run_piped("echo hello", "sort", &sort_args(), Duration::from_secs(5)).await.unwrap();
+
+        assert!(result.second_stage_warning.is_none(), "{:?}", result.second_stage_warning);
+    }
+
+    // tail -f等、タイムアウトで打ち切る用途でも、起動直後に出る警告を、取りこぼさない。
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn returns_the_warning_even_when_the_run_is_cut_off_by_the_timeout() {
+        let result = run_piped("sleep 30", "sh", &warning_then_cat_args("warn-text"), Duration::from_secs(1))
+            .await
+            .unwrap();
+
+        assert!(result.timed_out, "{result:?}");
+        assert_eq!(result.second_stage_warning.as_deref(), Some("warn-text"));
     }
 }

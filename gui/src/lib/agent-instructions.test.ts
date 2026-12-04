@@ -37,6 +37,11 @@ describe("指示文と、masker-mcpの実装(server.rs)の一致", () => {
     expect(AGENT_INSTRUCTIONS).toContain(`省略すると${match?.[1]}秒で打ち切られます`);
   });
 
+  it("指示文が示す「結果の先頭の警告」は、実装が先頭に付ける警告の形と一致する", () => {
+    expect(AGENT_INSTRUCTIONS).toContain("結果の先頭に「警告」が付いているとき");
+    expect(SERVER_RS).toContain('"[masker-mcp: 警告: {warning}]');
+  });
+
   it("実装の引数のうち、指示文に書かない引数(profile)は、指示文に出てこない", () => {
     expect(AGENT_INSTRUCTIONS).not.toContain("`profile`");
   });
