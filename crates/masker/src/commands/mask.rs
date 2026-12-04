@@ -129,7 +129,8 @@ fn warn_if_no_enabled_rules(warn: &mut impl Write, profile: &RuleProfile) -> Res
     if !profile.has_enabled_rules() {
         writeln!(
             warn,
-            "警告: 使うプロファイルに有効なルールが1件もないため、入力はマスクされず、そのまま出力されます。"
+            "警告: 使うプロファイルに有効なルールが1件もないため、入力(コマンドの出力など)はマスクされず、そのまま出力されます。\
+             機微情報が含まれうるため、外部へ貼らず、ルールを追加・有効にしてから、やり直してください。"
         )?;
     }
     Ok(())

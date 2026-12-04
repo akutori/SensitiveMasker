@@ -18,6 +18,7 @@ import { createImportPassphraseHandlers } from "@/lib/import-passphrase-handlers
 import { isExportImportError } from "@/lib/profile-ipc";
 import { openFileDialog, saveFileDialog } from "@/lib/file-dialog";
 import { getAppVersion } from "@/lib/app-info-ipc";
+import { notifyNoEnabledRules } from "@/lib/no-enabled-rules-notice";
 import { maskText } from "@/lib/masking-ipc";
 import { readTextFile, writeTextFile } from "@/lib/text-file-ipc";
 import { useOnHiddenToTray } from "@/lib/use-on-hidden-to-tray";
@@ -383,6 +384,7 @@ function MainRoute() {
               content
             );
             if (maskAndSaveGeneration.current !== generation) return;
+            notifyNoEnabledRules(rules);
             const rows: MatchCountRow[] = rules
               .filter((r) => r.enabled)
               .map((rule) => ({

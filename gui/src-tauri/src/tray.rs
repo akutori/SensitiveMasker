@@ -250,7 +250,19 @@ fn mask_clipboard<R: Runtime>(app: &AppHandle<R>) {
     let clipboard_state = app.state::<crate::clipboard::ClipboardState>();
     if crate::clipboard::write_untracked(app, &clipboard_state, &masked).is_err() {
         notify_error(app, "マスク結果をクリップボードへ書き込めませんでした");
+        return;
     }
+    if let Some(message) = clipboard_mask_warning(&profile) {
+        notify(app, message);
+    }
+}
+
+/// 有効なルールが1件もない(ルールが無い、または全て無効)プロファイルでは、クリップボードの内容は、マスクされずに、そのまま書き戻される。
+/// 外部のLLMへ貼り付けるための操作で、マスク済みと誤解されないよう、その旨の通知の文章を返す(有効なルールがあれば、`None`)。
+fn clipboard_mask_warning(profile: &masking_core::RuleProfile) -> Option<&'static str> {
+    (!profile.has_enabled_rules()).then_some(
+        "有効なルールが1件もないため、クリップボードの内容は、マスクされずに、そのまま書き戻しました。外部に貼らずに、ルールを追加・有効にしてから、もう一度マスクしてください。",
+    )
 }
 
 fn notify_error<R: Runtime>(app: &AppHandle<R>, message: &str) {
@@ -430,5 +442,38 @@ mod tests {
         assert!(!new_value, "戻り値は反転後の新しい値(false)のはず");
 
         assert!(!settings.allow_multiple_instances(), "trueからの2回目のトグルはfalseに戻るはず");
+    }
+
+    fn profile_with_rules(enabled: &[bool]) -> masking_core::RuleProfile {
+        let rules = enabled
+            .iter()
+            .enumerate()
+            .map(|(i, enabled)| {
+                masking_core::Rule::new(
+                    format!("rule{i}"),
+                    masking_core::PatternType::Literal,
+                    "x",
+                    masking_core::Mode::Fixed,
+                    Some("y".to_string()),
+                    None,
+                    *enabled,
+                    None,
+                )
+                .unwrap()
+            })
+            .collect();
+        masking_core::RuleProfile::new("p", None, rules).unwrap()
+    }
+
+    // 外部のLLMへ貼り付ける経路のため、有効なルールが1件もないとき(ルールが無い・全て無効)は、マスクされなかったことを通知する。
+    #[test]
+    fn the_clipboard_mask_warns_when_there_is_no_enabled_rule() {
+        assert!(clipboard_mask_warning(&profile_with_rules(&[])).is_some());
+        assert!(clipboard_mask_warning(&profile_with_rules(&[false, false])).is_some());
+    }
+
+    #[test]
+    fn the_clipboard_mask_does_not_warn_when_a_rule_is_enabled() {
+        assert!(clipboard_mask_warning(&profile_with_rules(&[false, true])).is_none());
     }
 }

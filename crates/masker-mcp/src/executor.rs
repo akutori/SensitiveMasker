@@ -305,12 +305,16 @@ async fn run_piped_with_limit(
 
     // 2段目を終えた(終了確認またはkillして回収した)後に、標準エラー出力を読む。書き込み側の端が閉じているため、最後まで読める。
     let (second_stage_error, second_stage_warning) = if timed_out || truncated {
+        // killする前に、2段目が、自ら非0で終了していないかを確かめる(killした後の終了状態は、自ら失敗した場合と区別できない)。
+        // 自ら失敗していれば、その標準エラー出力は、警告でなく、失敗として返す。
+        let failed_on_its_own = matches!(second_child.try_wait(), Ok(Some(status)) if !status.success());
         kill_first_child_tree(&mut first_child);
         kill_second_child(&mut second_child);
         let _ = first_child.wait();
         let _ = second_child.wait();
         let _ = reader_thread.join();
-        (None, non_empty_trimmed(read_stderr(&mut second_child)))
+        let stderr_text = read_stderr(&mut second_child);
+        if failed_on_its_own { (Some(stderr_text), None) } else { (None, non_empty_trimmed(stderr_text)) }
     } else {
         // ここに来る時点で1段目は既にwait_untilで終了確認済みのため、以降のwait()は
         // 実行中のプロセスをブロッキングで待つものではなく、既に終了したプロセスの
@@ -709,5 +713,18 @@ mod tests {
 
         assert!(result.timed_out, "{result:?}");
         assert_eq!(result.second_stage_warning.as_deref(), Some("warn-text"));
+    }
+
+    // 1段目が終わらないコマンドでも、2段目(masker)が、起動直後に自ら非0で失敗したなら、その標準エラー出力は、警告でなく、
+    // 失敗(second_stage_error)として返す(タイムアウトの知らせに紛れて、成功として返さない)。
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn reports_the_second_stage_failure_as_an_error_even_when_the_first_command_keeps_running() {
+        let args = vec!["-c".to_string(), "echo fail-text 1>&2; exit 1".to_string()];
+
+        let result = run_piped("sleep 30", "sh", &args, Duration::from_secs(1)).await.unwrap();
+
+        assert_eq!(result.second_stage_error.as_deref().map(str::trim), Some("fail-text"), "{result:?}");
+        assert!(result.second_stage_warning.is_none(), "{result:?}");
     }
 }
