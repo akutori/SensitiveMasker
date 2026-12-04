@@ -120,7 +120,7 @@ export function McpSetupScreen({
         <details className="mt-5" data-testid="mcp-steps-details">
           <summary className="cursor-pointer text-sm font-bold">登録の手順</summary>
           <ol className="mt-1 list-decimal space-y-1 pl-5 text-sm">
-            <li>「登録コマンド」の下で、お使いのAIエージェントを選びます。</li>
+            <li>「登録コマンド」の上で、お使いのAIエージェントを選びます。</li>
             <li>下の「登録コマンド」を、コピーします。</li>
             <li>{shellName(info)}に貼り付けて、Enterキーを押します。</li>
             <li>下の「AIエージェントへの指示文」を、指示ファイル({AGENT_INSTRUCTION_FILE_NAMES[client]})に貼り付けます。</li>
@@ -135,9 +135,8 @@ export function McpSetupScreen({
         <h2 id={`${id}-command-heading`} className="text-sm font-bold">
           登録コマンド
         </h2>
-        <CommandArea info={info} loadFailed={loadFailed} command={command} onCopy={onCopy} />
         {command !== null && (
-          <div className="mt-3">
+          <div className="mt-1">
             <div className="flex flex-wrap items-center gap-2 text-sm">
               <label htmlFor={`${id}-client`}>お使いのAIエージェント:</label>
               <Select value={client} onValueChange={(value) => onClientChange(value as McpClient)}>
@@ -158,6 +157,7 @@ export function McpSetupScreen({
             </p>
           </div>
         )}
+        <CommandArea info={info} loadFailed={loadFailed} command={command} onCopy={onCopy} />
       </section>
 
       {command !== null && (
