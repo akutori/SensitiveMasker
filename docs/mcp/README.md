@@ -15,7 +15,7 @@
 
 **実行の仕組み**: `command`をOSのシェル(Unix: `sh -c`、Windows: `cmd /C`)経由で起動し、その標準出力のみをパイプで`masker mask --stream`(+`--profile`/`--encoding`)へ直接接続する。標準エラー出力は対象外(マスクされず、呼び出し元にも返されない)。
 
-**使うデータ**: `masker`が読む、鍵ファイル・暗号化DB(GUI・CLIと同じ保存先。Windowsは`%USERPROFILE%\.sensitivemasker`、macOS・Linuxはアプリデータフォルダ配下)。更新前の`masker`・`masker-mcp`は、Windowsで、古い場所(AppData)を読むため、両方を更新する。
+**使うデータ**: `masker-mcp`が呼ぶ`masker`が読む、鍵ファイル・暗号化DB(GUI・CLIと同じ保存先。Windowsは`%USERPROFILE%\.sensitivemasker`、macOS・Linuxはアプリデータフォルダ配下)。`masker-mcp`自身は、鍵・DBを読まない。
 
 **制限事項**:
 
