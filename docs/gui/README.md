@@ -34,8 +34,8 @@ GUI(Tauri)が提供する画面と機能の一覧。ビルド・起動方法は[
 
 | 項目 | 内容 |
 |---|---|
-| AIエージェント | Claude Code / Codex / VS Code から選ぶ。選んだものの登録先の範囲を、選択欄の下に示す |
-| 登録コマンド | 選んだクライアントの登録コマンド(`masker-mcp`の絶対パス入り)と「コマンドをコピー」ボタン。画面の上部に、登録の手順(番号付きの4手順。手順4は、指示文を指示ファイルへ貼る手順)と、登録すると任意のコマンドを実行できるようになる旨の警告を示す。Windowsは、PowerShell 7(pwsh)向けの引用符で表示し、VS Codeは、既定のインストール先(Windowsは`%LOCALAPPDATA%\Programs\Microsoft VS Code\bin\code.cmd`、無ければ`%ProgramFiles%\Microsoft VS Code\bin\code.cmd`。macOSは`/Applications/Visual Studio Code.app/Contents/Resources/app/bin/code`)にコマンドラインツールがあれば、その絶対パスで呼ぶ(PATHの並び順によっては、`code`が本体の`Code.exe`に解決され、`--add-mcp`が何も書き込まずに終わるため)。既定の場所に無い場合と、見つかったパスが制御文字(Windowsでは二重引用符も)を含むなどで、コマンドへ安全に埋め込めない場合は、PATHの解決に任せ、Windowsは`code.cmd`、それ以外は`code`を表示する。環境変数が空・相対パスのときは、その候補を使わない。macOS・Linuxは、sh・bash・zsh向け |
+| お使いのAIエージェント | Claude Code / Codex / VS Code から選ぶ。選択欄は、登録コマンドの下にある。選んだものの登録先の範囲を、選択欄の下に示す |
+| 登録コマンド | 選んだクライアントの登録コマンド(`masker-mcp`の絶対パス入り)と「コマンドをコピー」ボタン。画面の上部に、登録の手順(番号付きの4手順。手順4は、指示文を指示ファイルへ貼る手順。既定のウィンドウの高さに収めるため、折りたたんで表示する)と、登録すると任意のコマンドを実行できるようになる旨の警告を示す。Windowsは、PowerShell 7(pwsh)向けの引用符で表示し、VS Codeは、既定のインストール先(Windowsは`%LOCALAPPDATA%\Programs\Microsoft VS Code\bin\code.cmd`、無ければ`%ProgramFiles%\Microsoft VS Code\bin\code.cmd`。macOSは`/Applications/Visual Studio Code.app/Contents/Resources/app/bin/code`)にコマンドラインツールがあれば、その絶対パスで呼ぶ(PATHの並び順によっては、`code`が本体の`Code.exe`に解決され、`--add-mcp`が何も書き込まずに終わるため)。既定の場所に無い場合と、見つかったパスが制御文字(Windowsでは二重引用符も)を含むなどで、コマンドへ安全に埋め込めない場合は、PATHの解決に任せ、Windowsは`code.cmd`、それ以外は`code`を表示する。環境変数が空・相対パスのときは、その候補を使わない。macOS・Linuxは、sh・bash・zsh向け |
 | AIエージェントへの指示文 | AIエージェントの指示ファイル(`CLAUDE.md`・`AGENTS.md`など)に貼る、`run_masked_command`を使わせる指示文と、選んだAIエージェントの貼り付け先(全プロジェクト共通を先に示す)。「指示文をコピー」ボタン付き。指示文の全文は、既定のウィンドウの高さに収まるよう、折りたたんで表示し、コピーは開かずに行える。登録コマンドを表示できない状態では出さない。指示文は、[docs/mcp/README.md](../mcp/README.md#aiエージェントに使わせる)にも載せている |
 | 実行ファイルの場所 | GUIの実行ファイルと同じ場所の`masker-mcp`・`masker`の絶対パス(無ければ「見つかりません」)。通常は確認不要のため折りたたむ。AppImageでは、登録に使えない場所のため出さない |
 | 注意 | マスクされるのは通常の出力だけで、エラー出力(標準エラー出力)はマスクされず、結果には含まれないがAIエージェントのログなどに残りうること、使われるのはメイン画面で選んでいるプロファイル(AIエージェントが別のプロファイルを指定した場合はそちら)であること |
