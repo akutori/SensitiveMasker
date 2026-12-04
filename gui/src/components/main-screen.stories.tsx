@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
 import { Toaster } from "@/components/ui/sonner";
+import { notifyNoEnabledRules } from "@/lib/no-enabled-rules-notice";
 import { notifyZeroMatchRules } from "@/lib/zero-match-notice";
 import { MainScreen, type ProfileOption } from "./main-screen";
 
@@ -33,7 +34,7 @@ function demoMask(text: string): string {
 }
 
 // 指定したルール名を、マッチ0件として、マスク実行のたびにトーストで知らせる(アプリ本体と同じ関数を使う)。
-function DemoScreen(props: { initialProfiles: ProfileOption[]; zeroMatchRuleNames?: string[] }) {
+function DemoScreen(props: { initialProfiles: ProfileOption[]; zeroMatchRuleNames?: string[]; noEnabledRules?: boolean }) {
   const [activeProfileId, setActiveProfileId] = useState<string | null>(
     props.initialProfiles[0]?.id ?? null
   );
@@ -45,7 +46,7 @@ function DemoScreen(props: { initialProfiles: ProfileOption[]; zeroMatchRuleName
 
   return (
     <>
-      {props.zeroMatchRuleNames && <Toaster />}
+      {(props.zeroMatchRuleNames || props.noEnabledRules) && <Toaster />}
       <MainScreen
         profiles={props.initialProfiles}
         activeProfileId={activeProfileId}
@@ -65,6 +66,7 @@ function DemoScreen(props: { initialProfiles: ProfileOption[]; zeroMatchRuleName
           setStatusText(
             `アクティブプロファイル: ${activeProfile?.name ?? "なし"} ・ 直近のマスク実行でマッピング3件を置換`
           );
+          if (props.noEnabledRules) notifyNoEnabledRules([]);
           notifyZeroMatchRules(
             (props.zeroMatchRuleNames ?? []).map((ruleName) => ({ ruleName, count: 0 }))
           );
@@ -143,6 +145,17 @@ export const WithoutVersion: Story = {
   play: async ({ canvas }) => {
     await canvas.findByRole("heading", { level: 1 });
     await expect(canvas.queryByTestId("app-version")).not.toBeInTheDocument();
+  },
+};
+
+// 有効なルールが1件も無いプロファイルでマスク実行すると、そのまま出力されることを、警告のトーストで知らせる。
+export const NoEnabledRulesWarning: Story = {
+  args: Default.args,
+  render: () => <DemoScreen initialProfiles={PROFILES} noEnabledRules />,
+  play: async () => {
+    await userEvent.click(await screen.findByRole("button", { name: "マスク実行 ->" }));
+    const message = await screen.findByText(/有効なルールが1件もないため、入力はマスクされず、そのまま出力されます/);
+    await expect(message).toBeInTheDocument();
   },
 };
 

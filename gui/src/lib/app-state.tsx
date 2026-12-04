@@ -4,6 +4,7 @@ import type { RuleListItem } from "@/components/rule-edit-screen";
 import type { ImportPreviewRow } from "@/components/import-confirm-dialog";
 import { PROFILE_TEMPLATE_RULES } from "./demo-seed-data";
 import { maskText, clearMappings as ipcClearMappings } from "./masking-ipc";
+import { notifyNoEnabledRules } from "./no-enabled-rules-notice";
 import { notifyZeroMatchRules } from "./zero-match-notice";
 import { writeTextFile as ipcWriteTextFile } from "./text-file-ipc";
 import { writeClipboardTextUntracked as ipcWriteClipboardTextUntracked } from "./clipboard-ipc";
@@ -498,6 +499,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
           setStatusText(
             `アクティブプロファイル: ${activeProfile.name} ・ 直近のマスク実行でマッピング${totalMatches}件を置換`
           );
+          notifyNoEnabledRules(detail.rules);
           notifyZeroMatchRules(matchCounts);
         } catch (error) {
           console.error("mask_text failed", error);
