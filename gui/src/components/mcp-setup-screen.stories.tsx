@@ -55,11 +55,11 @@ export const ClaudeCodeOnLinux: Story = {
     );
     await expect(canvas.getByTestId("mcp-scope-note")).toHaveTextContent("ユーザー全体");
     await expect(canvas.getByTestId("mcp-masker-mcp-status")).toHaveTextContent("/usr/bin/masker-mcp");
-    // 手順は、既定のウィンドウの高さに収めるため、既定で折りたたむ。AIエージェントの選択は、登録コマンドの下にある。
+    // 手順は、既定のウィンドウの高さに収めるため、既定で折りたたむ。AIエージェントの選択は、登録コマンドの上にある。
     await expect((canvas.getByTestId("mcp-steps-details") as HTMLDetailsElement).open).toBe(false);
     const select = canvas.getByRole("combobox", { name: "お使いのAIエージェント:" });
     await expect(
-      canvas.getByTestId("mcp-register-command").compareDocumentPosition(select) & Node.DOCUMENT_POSITION_FOLLOWING
+      select.compareDocumentPosition(canvas.getByTestId("mcp-register-command")) & Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy();
     // リスク(削除や変更も含む任意のコマンド)を、太字の警告として、登録の手順より前に出す。
     const warning = canvas.getByText(/削除や変更も含む/).closest("p") as HTMLElement;
