@@ -41,6 +41,15 @@ function McpSetupRoute() {
     }
   };
 
+  const copyInstructions = async (instructions: string) => {
+    try {
+      await writeClipboardTextUntracked(instructions);
+      toast.success("指示文をコピーしました");
+    } catch {
+      toast.error("クリップボードへコピーできませんでした。指示文を選択して、手動でコピーしてください。");
+    }
+  };
+
   return (
     <McpSetupScreen
       info={info}
@@ -48,6 +57,7 @@ function McpSetupRoute() {
       client={client}
       onClientChange={setClient}
       onCopy={copy}
+      onCopyInstructions={copyInstructions}
       onClose={() => void navigate({ to: "/" })}
     />
   );

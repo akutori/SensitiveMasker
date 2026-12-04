@@ -7,6 +7,7 @@ import {
   buildRegisterCommand,
   type McpClient,
 } from "@/lib/mcp-register-command";
+import { AGENT_INSTRUCTIONS, AGENT_INSTRUCTION_TARGETS } from "@/lib/agent-instructions";
 import type { McpSetupInfo } from "@/lib/mcp-setup-ipc";
 import { MCP_MANUAL_URL, RELEASES_URL } from "@/lib/project-links";
 
@@ -18,6 +19,8 @@ export interface McpSetupScreenProps {
   client: McpClient;
   onClientChange: (client: McpClient) => void;
   onCopy: (command: string) => void;
+  /** 指示文のコピー。指示文は、画面が持つ(AGENT_INSTRUCTIONS)。 */
+  onCopyInstructions: (instructions: string) => void;
   onClose: () => void;
 }
 
@@ -84,7 +87,15 @@ function resolveCommand(info: McpSetupInfo | null, loadFailed: boolean | undefin
   return buildRegisterCommand(client, info.os, info.maskerMcpPath, info.vscodeCliPath);
 }
 
-export function McpSetupScreen({ info, loadFailed, client, onClientChange, onCopy, onClose }: McpSetupScreenProps) {
+export function McpSetupScreen({
+  info,
+  loadFailed,
+  client,
+  onClientChange,
+  onCopy,
+  onCopyInstructions,
+  onClose,
+}: McpSetupScreenProps) {
   const id = useId();
   const command = resolveCommand(info, loadFailed, client);
 
@@ -132,6 +143,7 @@ export function McpSetupScreen({ info, loadFailed, client, onClientChange, onCop
             </li>
             <li>下に表示された登録コマンドを、コピーします。</li>
             <li>{shellName(info)}に貼り付けて、Enterキーを押します。</li>
+          <li>AIエージェントの指示ファイルに、下の指示文を貼り付けます。</li>
           </ol>
           <p className="mt-2 text-sm">
             <Lines lines={["コマンドを実行すると、登録されます。", "実行するまでは、設定は何も変わりません。"]} />
@@ -145,6 +157,36 @@ export function McpSetupScreen({ info, loadFailed, client, onClientChange, onCop
         </h2>
         <CommandArea info={info} loadFailed={loadFailed} command={command} onCopy={onCopy} />
       </section>
+
+      {command !== null && (
+        <section className="mt-5" aria-labelledby={`${id}-instructions-heading`}>
+          <h2 id={`${id}-instructions-heading`} className="text-sm font-bold">
+            AIエージェントへの指示文
+          </h2>
+          <div className="mt-1 space-y-1 text-sm">
+            <p>登録しただけでは、AIエージェントが、このツールを選ぶとは限りません。</p>
+            <p>次の指示文を、指示ファイルに貼り付けてください。</p>
+          </div>
+          <ul className="mt-1 list-disc space-y-0.5 pl-5 text-sm" data-testid="mcp-instruction-targets">
+            {AGENT_INSTRUCTION_TARGETS[client].map((target) => (
+              <li key={target.where}>
+                {target.scope}: {target.where}
+              </li>
+            ))}
+          </ul>
+          <div className="mt-2 flex items-start gap-2">
+            <pre
+              className="min-w-0 flex-1 whitespace-pre-wrap break-all rounded-md border border-border bg-muted px-3 py-2 text-sm"
+              data-testid="mcp-instructions"
+            >
+              {AGENT_INSTRUCTIONS}
+            </pre>
+            <Button variant="outline" onClick={() => onCopyInstructions(AGENT_INSTRUCTIONS)}>
+              指示文をコピー
+            </Button>
+          </div>
+        </section>
+      )}
 
       {/* 登録コマンドに、場所が入っている。通常は見なくてよいため、折りたたむ。AppImageでは、場所が登録に使えないため、出さない。 */}
       {!info?.ephemeralLocation && (

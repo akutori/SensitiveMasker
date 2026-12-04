@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, userEvent, within } from "storybook/test";
 import type { McpClient } from "@/lib/mcp-register-command";
+import { AGENT_INSTRUCTIONS } from "@/lib/agent-instructions";
 import type { McpSetupInfo } from "@/lib/mcp-setup-ipc";
 import { McpSetupScreen, type McpSetupScreenProps } from "./mcp-setup-screen";
 
@@ -35,6 +36,7 @@ const BASE_ARGS: McpSetupScreenProps = {
   client: "claude-code",
   onClientChange: () => {},
   onCopy: () => {},
+  onCopyInstructions: () => {},
   onClose: () => {},
 };
 
@@ -88,6 +90,50 @@ export const WindowsWithSpaces: Story = {
       "claude mcp add --scope user masker-mcp -- 'C:\\Program Files\\SensitiveMasker\\masker-mcp.exe'"
     );
     await expect(canvas.getByText("PowerShell 7(pwsh)に貼り付けて、Enterキーを押します。")).toBeInTheDocument();
+  },
+};
+
+// 登録しただけでは、AIエージェントがこのツールを選ぶとは限らない。指示ファイルへ貼る指示文を、貼り付け先とともに示す。
+export const AgentInstructions: Story = {
+  args: BASE_ARGS,
+  render: (args) => <Stateful {...args} />,
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByTestId("mcp-instructions")).toHaveTextContent("run_masked_command");
+    await expect(canvas.getByTestId("mcp-instruction-targets")).toHaveTextContent("~/.claude/CLAUDE.md");
+    // 登録の手順に、指示文を貼る手順がある。
+    await expect(canvas.getByText("AIエージェントの指示ファイルに、下の指示文を貼り付けます。")).toBeInTheDocument();
+  },
+};
+
+// 貼り付け先は、選んだAIエージェントのものになる。全プロジェクト共通を、プロジェクトごとより先に示す。
+export const AgentInstructionTargetsFollowTheClient: Story = {
+  args: BASE_ARGS,
+  render: (args) => <Stateful {...args} />,
+  play: async ({ canvas }) => {
+    const targets = await canvas.findByTestId("mcp-instruction-targets");
+    const items = within(targets).getAllByRole("listitem");
+    await expect(items[0]).toHaveTextContent("全プロジェクト共通: ~/.claude/CLAUDE.md");
+    await expect(items[1]).toHaveTextContent("プロジェクトごと: プロジェクトの CLAUDE.md");
+
+    await userEvent.click(canvas.getByRole("combobox", { name: "お使いのAIエージェントを選びます。" }));
+    await userEvent.click(await within(document.body).findByRole("option", { name: "Codex" }));
+    await expect(targets).toHaveTextContent("~/.codex/AGENTS.md");
+    await expect(targets).not.toHaveTextContent("CLAUDE.md");
+
+    await userEvent.click(canvas.getByRole("combobox", { name: "お使いのAIエージェントを選びます。" }));
+    await userEvent.click(await within(document.body).findByRole("option", { name: "VS Code" }));
+    await expect(targets).toHaveTextContent(".github/copilot-instructions.md");
+  },
+};
+
+// 「指示文をコピー」は、画面に出している指示文そのものを渡す。
+export const CopyInstructionsPassesTheDisplayedText: Story = {
+  args: { ...BASE_ARGS, onCopyInstructions: fn() },
+  render: (args) => <Stateful {...args} />,
+  play: async ({ args, canvas }) => {
+    await userEvent.click(await canvas.findByRole("button", { name: "指示文をコピー" }));
+    await expect(args.onCopyInstructions).toHaveBeenCalledWith(AGENT_INSTRUCTIONS);
+    await expect(canvas.getByTestId("mcp-instructions").textContent).toBe(AGENT_INSTRUCTIONS);
   },
 };
 
@@ -154,6 +200,7 @@ export const MaskerMcpMissing: Story = {
     // コマンドが無いのに、「コピーします」という手順や、登録先の注意を出さない。
     await expect(canvas.queryByRole("heading", { name: "登録の手順" })).not.toBeInTheDocument();
     await expect(canvas.queryByTestId("mcp-scope-note")).not.toBeInTheDocument();
+    await expect(canvas.queryByTestId("mcp-instructions")).not.toBeInTheDocument();
   },
 };
 
@@ -168,6 +215,7 @@ export const AppImageLocation: Story = {
     await expect(notice).toHaveTextContent("masker-mcp-cli と masker-cli");
     await expect(canvas.queryByRole("heading", { name: "登録の手順" })).not.toBeInTheDocument();
     await expect(canvas.queryByRole("combobox")).not.toBeInTheDocument();
+    await expect(canvas.queryByTestId("mcp-instructions")).not.toBeInTheDocument();
     // 登録に使えない場所を、「実行ファイルの場所」として見せない(見せると、その場所で登録してしまう)。
     await expect(canvas.queryByTestId("mcp-masker-mcp-status")).not.toBeInTheDocument();
     await expect(notice).toHaveTextContent("ここからは登録できません");

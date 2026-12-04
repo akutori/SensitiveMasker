@@ -47,6 +47,41 @@ claude mcp add masker-mcp -- /absolute/path/to/masker-mcp
 
 この形は、Claude Codeの既定のスコープ(そのプロジェクトのみ)に登録される。すべてのプロジェクトで使うには、`claude mcp add --scope user masker-mcp -- /absolute/path/to/masker-mcp`と書く(GUIの「MCP連携」画面が表示するコマンドは、こちら)。
 
+## AIエージェントに使わせる
+
+登録しただけでは、AIエージェントが、機微情報を含みうるコマンドで、Bashでなく`run_masked_command`を選ぶとは限らない。次の指示文を、AIエージェントの指示ファイルに貼る(GUIの「MCP連携」画面にも、同じ指示文と、貼り付け先が表示される)。
+
+```markdown
+## 機微情報のマスク(SensitiveMasker)
+
+機微情報(電話番号・パスワード・IPアドレス・認証情報など)が出力に含まれうるコマンドは、
+Bash ではなく、MCPツール `run_masked_command` で実行してください。
+出力は、マスクされてから返されます。
+
+### 対象の例
+- ログの表示(tail・cat・journalctl など)
+- terraform、asterisk -rx、fs_cli など、設定や通話の情報を出すコマンド
+- 出力に機微情報が含まれるか分からないコマンド
+
+### 使い方
+- `command` に、実行するコマンドを渡します。
+- 長く動くコマンドは、`timeout_seconds` を指定します。
+- 出力が UTF-8 でないときは、`encoding`(例: shift-jis)を指定します。
+
+### 注意
+- 標準エラー出力は、マスクされません。
+```
+
+貼り付け先(全プロジェクト共通を先に示す):
+
+| AIエージェント | 全プロジェクト共通 | プロジェクトごと |
+|---|---|---|
+| Claude Code | `~/.claude/CLAUDE.md` | プロジェクトの`CLAUDE.md` |
+| Codex | `~/.codex/AGENTS.md` | プロジェクトの`AGENTS.md` |
+| VS Code | - | プロジェクトの`.github/copilot-instructions.md` |
+
+指示文は、AIエージェントへの依頼であり、強制ではない。AIエージェントがBashを使うことは、止められない。
+
 ## 制約
 
 プロファイル・ルールの作成/編集/削除はできない(CLI/GUIから行う)。`masking-core`/`profile-store`に依存しない設計のため、これらの操作を追加するにはCLIのサブコマンド(`masker profile ...`)を新たにサブプロセスとして呼び出す形になる。
