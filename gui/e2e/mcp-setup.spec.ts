@@ -89,8 +89,12 @@ describe("MCP連携画面", () => {
     await completeInitialSetup();
     await openMcpSetupFromMainScreen();
 
+    // 指示文の全文は、既定では折りたたまれている(閉じた要素のgetTextは、空になるため、開いてから読む)。
+    const summary = await $("summary=指示文の全文を表示");
+    await summary.waitForExist({ timeout: 10000 });
+    await summary.click();
     const instructions = await $('[data-testid="mcp-instructions"]');
-    await instructions.waitForExist({ timeout: 10000 });
+    await instructions.waitForDisplayed({ timeout: 10000 });
     expect(await instructions.getText()).toContain("run_masked_command");
 
     await (await $("button=指示文をコピー")).click();

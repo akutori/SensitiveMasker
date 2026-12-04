@@ -174,17 +174,21 @@ export function McpSetupScreen({
               </li>
             ))}
           </ul>
-          <div className="mt-2 flex items-start gap-2">
-            <pre
-              className="min-w-0 flex-1 whitespace-pre-wrap break-all rounded-md border border-border bg-muted px-3 py-2 text-sm"
-              data-testid="mcp-instructions"
-            >
-              {AGENT_INSTRUCTIONS}
-            </pre>
+          {/* 全文は長く、既定のウィンドウの高さに収まらないため、折りたたむ。コピーは、開かずに行える。 */}
+          <div className="mt-2">
             <Button variant="outline" onClick={() => onCopyInstructions(AGENT_INSTRUCTIONS)}>
               指示文をコピー
             </Button>
           </div>
+          <details className="mt-2" data-testid="mcp-instructions-details">
+            <summary className="cursor-pointer text-sm font-bold">指示文の全文を表示</summary>
+            <pre
+              className="mt-1 whitespace-pre-wrap break-all rounded-md border border-border bg-muted px-3 py-2 text-sm"
+              data-testid="mcp-instructions"
+            >
+              {AGENT_INSTRUCTIONS}
+            </pre>
+          </details>
         </section>
       )}
 

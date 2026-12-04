@@ -99,6 +99,13 @@ export const AgentInstructions: Story = {
   render: (args) => <Stateful {...args} />,
   play: async ({ canvas }) => {
     await expect(await canvas.findByTestId("mcp-instructions")).toHaveTextContent("run_masked_command");
+    // 全文は、既定では折りたたまれ(既定のウィンドウの高さに収めるため)、開くと見える。コピーのボタンは、閉じたままでも押せる。
+    const details = canvas.getByTestId("mcp-instructions-details") as HTMLDetailsElement;
+    await expect(details.open).toBe(false);
+    await expect(canvas.getByRole("button", { name: "指示文をコピー" })).toBeVisible();
+    await userEvent.click(canvas.getByText("指示文の全文を表示"));
+    await expect(details.open).toBe(true);
+    await expect(canvas.getByTestId("mcp-instructions")).toBeVisible();
     await expect(canvas.getByTestId("mcp-instruction-targets")).toHaveTextContent("~/.claude/CLAUDE.md");
     // 登録の手順に、指示文を貼る手順がある。
     await expect(
