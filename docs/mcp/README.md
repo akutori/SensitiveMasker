@@ -55,7 +55,7 @@ claude mcp add masker-mcp -- /absolute/path/to/masker-mcp
 ## 機微情報のマスク(SensitiveMasker)
 
 機微情報(電話番号・パスワード・IPアドレス・認証情報など)が出力に含まれうるコマンドは、
-Bash ではなく、MCPツール `run_masked_command` で実行してください。
+Bash などのシェルを実行するツールではなく、MCPツール `run_masked_command` で実行してください。
 出力は、マスクされてから返されます。
 
 ### 対象の例
