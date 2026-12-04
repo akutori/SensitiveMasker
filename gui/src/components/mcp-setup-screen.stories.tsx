@@ -129,7 +129,7 @@ export const AgentInstructionTargetsFollowTheClient: Story = {
     await expect(targets).toHaveTextContent(".github/copilot-instructions.md");
     await expect(within(targets).getAllByRole("listitem")[0]).toHaveTextContent("全プロジェクト共通");
     // 手順の、指示ファイルの名前も、選んだAIエージェントのものになる。
-    await expect(await canvas.findByText(/指示ファイル\(copilot-instructions\.md\)に貼り付けます/)).toBeInTheDocument();
+    await expect(await canvas.findByText(/指示ファイル\(copilot-instructions\.md など\)に貼り付けます/)).toBeInTheDocument();
   },
 };
 

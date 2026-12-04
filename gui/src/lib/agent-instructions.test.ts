@@ -26,6 +26,11 @@ describe("指示文と、masker-mcpの実装(server.rs)の一致", () => {
     expect(SERVER_RS).toMatch(new RegExp(`pub ${name}: `));
   });
 
+  it("指示文が示す「commandは1行」は、実装が改行を拒否することと一致する", () => {
+    expect(AGENT_INSTRUCTIONS).toContain("1行で渡します(改行を含むと拒否されます");
+    expect(SERVER_RS).toMatch(/params\.command\.contains\(\[['"]\\n['"], ['"]\\r['"]\]\)/);
+  });
+
   it("指示文が示すタイムアウトの既定値(秒)は、実装の既定値と一致する", () => {
     const match = SERVER_RS.match(/const DEFAULT_TIMEOUT_SECONDS: u64 = (\d+);/);
     expect(match, "server.rsにDEFAULT_TIMEOUT_SECONDSが見つからない").not.toBeNull();
