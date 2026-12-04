@@ -23,7 +23,7 @@ pub enum PathError {
 }
 
 /// 鍵ファイル・DBファイルの実際のパス。テスト時は`at`で一時ディレクトリを指定することで、
-/// 実際のOSデータディレクトリに書き込まずに済む。
+/// 実際の保存先に書き込まずに済む。
 #[derive(Debug, Clone)]
 pub struct AppPaths {
     pub key_path: PathBuf,
@@ -182,11 +182,26 @@ mod tests {
     }
 
     #[test]
-    fn resolve_places_the_key_and_the_db_in_the_resolved_folder() {
+    fn at_places_the_key_and_the_db_in_the_given_folder() {
         let paths = AppPaths::at(data_dir_for("windows", None, p("C:/Users/dummy")).unwrap());
 
         assert_eq!(paths.key_path, PathBuf::from("C:/Users/dummy/.sensitivemasker/key.bin"));
         assert_eq!(paths.db_path, PathBuf::from("C:/Users/dummy/.sensitivemasker/profiles.db"));
+    }
+
+    // 実際のOS名・実際のフォルダを渡す配線(resolve)を確かめる。WindowsのCI(windows-latest)では、Windowsの分岐を、実際の
+    // ユーザーフォルダで確かめ、それ以外のOSでは、OS標準のアプリデータフォルダの分岐を確かめる。
+    #[test]
+    fn resolve_uses_the_location_of_the_running_os() {
+        let resolved = AppPaths::resolve().expect("実行中のOSの保存先を解決できるはず");
+
+        let expected_dir = if cfg!(windows) {
+            dirs::home_dir().expect("ユーザーフォルダがあるはず").join(".sensitivemasker")
+        } else {
+            dirs::data_dir().expect("OS標準のデータフォルダがあるはず").join("io.github.akutori.sensitivemasker")
+        };
+        assert_eq!(resolved.key_path, expected_dir.join("key.bin"));
+        assert_eq!(resolved.db_path, expected_dir.join("profiles.db"));
     }
 
     #[test]

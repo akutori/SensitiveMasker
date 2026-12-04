@@ -45,8 +45,8 @@ zeroize = "1"
 tauri-plugin-notification = "2"
 # トレイメニューの「自動起動」チェックボックス項目用の公式プラグイン。
 tauri-plugin-autostart = "2"
-# 「複数起動を許可」設定ファイル(instance_settings)の保存先解決用。profile-storeと同じ
-# バージョンを使い、同じくbundle identifier配下(dirs::data_dir())を指す。
+# 「複数起動を許可」設定ファイル(instance_settings)の保存先解決用。profile-storeと同じバージョンを使う
+# (保存先は、dirs::data_dir()のbundle identifier配下。profile-storeのWindowsの保存先とは別)。
 dirs = "7.0.0"
 
 [target.'cfg(windows)'.dependencies]

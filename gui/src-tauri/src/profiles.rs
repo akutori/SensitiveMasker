@@ -16,8 +16,8 @@ impl ProfileStoreState {
     }
 }
 
-/// SENSITIVEMASKER_DATA_DIRが設定されていればそこを、無ければOS標準の
-/// データディレクトリを使う。E2Eテストが実ユーザーの鍵/DBを書き換えないようにする
+/// SENSITIVEMASKER_DATA_DIRが設定されていればそこを、無ければ既定の保存先
+/// (profile_store::AppPaths::resolve。Windowsはユーザーフォルダ直下、それ以外はOS標準のアプリデータフォルダ)を使う。E2Eテストが実ユーザーの鍵/DBを書き換えないようにする
 /// ためのdebug build専用の迂回路(release buildではこの分岐自体が存在しない)。
 /// std::env::set_varはプロセス全体に影響しテスト間で競合しうるため、実際の環境変数
 /// 読み取りとロジック本体を分離し、後者だけを引数渡しでテストできるようにする

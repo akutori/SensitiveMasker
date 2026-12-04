@@ -15,8 +15,8 @@ fn run(cli: Cli) -> Result<(), CliError> {
     masker::dispatch(cli, &paths)
 }
 
-/// SENSITIVEMASKER_DATA_DIRが設定されていればそこを、無ければOS標準のデータ
-/// ディレクトリを使う。gui/src-tauri/src/profiles.rsのresolve_paths_with_overrideと
+/// SENSITIVEMASKER_DATA_DIRが設定されていればそこを、無ければ既定の保存先
+/// (profile_store::AppPaths::resolve。Windowsはユーザーフォルダ直下、それ以外はOS標準のアプリデータフォルダ)を使う。gui/src-tauri/src/profiles.rsのresolve_paths_with_overrideと
 /// 同じ理由・同じ変数名(E2Eテストが実ユーザーの鍵/DBを書き換えずに、GUIと同じ
 /// 一時ディレクトリへ向けてmasker CLIを外部プロセスとして起動できるようにするため)。
 /// release buildではこの分岐自体が存在しない。
