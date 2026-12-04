@@ -94,8 +94,11 @@ SensitiveMasker/
 - エクスポート/インポートは`age`クレートによる再暗号化(パスフレーズ方式: GUI側はアプリ生成の高エントロピー
   パスフレーズ、CLI側は手入力。`zxcvbn`でスコアが低い場合は警告する。GUIは、鍵ファイル方式(age x25519、拡張子`.smxkey`)
   も選べる。鍵は、Rustが生成・保存・読み込みを行い、画面(JavaScript)へは渡さない。CLIは、鍵ファイル方式を扱わない)
-- 保存先パスのbundle identifierは`io.github.akutori.sensitivemasker`
-  (`crates/profile-store/src/paths.rs`)。GUI側の`tauri.conf.json`の`identifier`と一致させる必要がある
+- 鍵・DBの保存先(`crates/profile-store/src/paths.rs`)は、macOS・Linuxは、OS標準のアプリデータフォルダ配下の
+  bundle identifier(`io.github.akutori.sensitivemasker`)で、GUI側の`tauri.conf.json`の`identifier`と一致させる必要がある。
+  Windowsは、AppDataの外のユーザーフォルダ直下(`%USERPROFILE%\.sensitivemasker`)にする。MSIXパッケージのアプリ
+  (Claudeデスクトップ)から起動されたプロセス(`masker-mcp`・`masker`)は、AppDataへの新規作成が、そのアプリ専用の場所へ
+  振り向けられ、GUIと別のデータを読んでしまうため
 - GUI(Tauri)はACL(`capabilities/default.json`、`build.rs`で自動生成)で全コマンドを個別許可制にし、
   CSP(`tauri.conf.json`)で外部への通信を遮断する
 - WebView2の自動補完(Suggestions)は、入力欄の`autocomplete="off"`を守らない場合があるため、
