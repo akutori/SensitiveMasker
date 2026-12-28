@@ -1,9 +1,10 @@
-// メイン画面の「再読み込み」「クリップボードにコピー」を実IPCで検証する。
+// メイン画面の「再読み込み」「クリップボードにコピー」「クリア」を実IPCで検証する。
 // 「ファイルから」「ファイルに保存」「直接マスクして別ファイルに保存」は、押した瞬間に
 // OSネイティブのファイルダイアログ(plugin:dialog|open・plugin:dialog|save)を呼ぶ。
-// ネイティブダイアログはWebDriverから操作できず、応答を待ち続けてハングするため、このファイルでは
-// 検証しない。E2Eビルド限定の差し替え口(gui/src/lib/file-dialog.ts。使い方は
-// export-import.spec.tsを参照)を使えば検証できるが、まだ扱っていない。
+// ネイティブダイアログはWebDriverから操作できず、応答を待ち続けてハングするため、E2Eビルド限定の
+// 差し替え口(gui/src/lib/file-dialog.ts。使い方はexport-import.spec.tsを参照)を使う。
+// 「クリア」の検証は、入力欄へ値を入れる手段として「ファイルから」を使う。「ファイルに保存」
+// 「直接マスクして別ファイルに保存」は、検証していない。
 //
 // クリップボードの実際の中身の読み取りは、plugin:clipboard-manager|read_textが
 // このアプリのACL上フロントエンドから呼べない(lib.rsのコメント参照)ため、
@@ -22,7 +23,13 @@
 // 本物の「外部プロセスによる変更」を再現する。
 
 import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+// このパッケージはESモジュールのため、__dirnameは自分で定義する(wdio.conf.tsと同じ)。
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const MASKER_CLI_PATH = path.resolve(__dirname, "../../target/debug/masker.exe");
 
@@ -112,5 +119,80 @@ describe("メイン画面のクリップボードにコピー", () => {
 
     const toast = await $("div*=クリップボードにコピーしました");
     await toast.waitForExist({ timeout: 10000 });
+  });
+});
+
+// 入力欄・出力欄の順に、Monacoが描画している文字列を返す(空白は、描画上のノーブレークスペースを戻す)。
+async function editorTexts(): Promise<string[]> {
+  return browser.execute(() =>
+    Array.from(document.querySelectorAll(".view-lines"), (lines) =>
+      (lines.textContent ?? "").replace(/\u00a0/g, " ")
+    )
+  );
+}
+
+describe("メイン画面のクリア", () => {
+  it("マスク実行の後にクリアを押すと、入力欄と出力欄の両方が空になる", async () => {
+    await completeInitialSetup();
+
+    const profileName = `E2Eクリア確認${Date.now()}`;
+    await browser.tauri.execute(async ({ core }, name) => {
+      await core.invoke("create_profile", {
+        profile: {
+          profile_name: name,
+          description: null,
+          rules: [
+            {
+              name: "dummy-tel",
+              pattern_type: "literal",
+              pattern: "0120-000-000",
+              mode: "fixed",
+              fixed_value: "[TEL]",
+              prefix: null,
+              enabled: true,
+              description: null,
+            },
+          ],
+        },
+      });
+      await core.invoke("set_active_profile", { name });
+    }, profileName);
+
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "sensitivemasker-e2e-clear-"));
+    const inputPath = path.join(dir, "input.txt");
+    fs.writeFileSync(inputPath, "tel: 0120-000-000");
+    try {
+      await browser.tauri.execute((_tauri, open) => {
+        (window as unknown as { __e2eFileDialogPaths?: { open: string } }).__e2eFileDialogPaths = { open };
+      }, inputPath);
+
+      await (await $("button=ファイルから")).click();
+      const loadButton = await $("button=入力テキスト欄に読み込む");
+      await loadButton.waitForClickable({ timeout: 10000 });
+      await loadButton.click();
+      await loadButton.waitForExist({ reverse: true, timeout: 10000 });
+
+      // 作成したプロファイルが画面でアクティブになる前に押すと、前のプロファイルでマスクされるため、結果が出るまで押し直す。
+      await browser.waitUntil(
+        async () => {
+          await (await $("button*=マスク実行")).click();
+          return (await editorTexts())[1] === "tel: [TEL]";
+        },
+        { timeout: 15000, interval: 500, timeoutMsg: "出力欄に、マスク結果が現れなかった" }
+      );
+      expect((await editorTexts())[0]).toBe("tel: 0120-000-000");
+
+      await (await $("button=クリア")).click();
+
+      await browser.waitUntil(async () => (await editorTexts()).join("") === "", {
+        timeout: 10000,
+        timeoutMsg: "クリアの後も、入力欄か出力欄に文字列が残った",
+      });
+    } finally {
+      await browser.tauri.execute(() => {
+        delete (window as unknown as { __e2eFileDialogPaths?: object }).__e2eFileDialogPaths;
+      });
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

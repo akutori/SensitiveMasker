@@ -4,6 +4,7 @@ import type { RuleListItem } from "@/components/rule-edit-screen";
 import type { ImportPreviewRow } from "@/components/import-confirm-dialog";
 import { PROFILE_TEMPLATE_RULES } from "./demo-seed-data";
 import { maskText, clearMappings as ipcClearMappings } from "./masking-ipc";
+import { createMaskRunHandlers } from "./mask-run-handlers";
 import { notifyNoEnabledRules } from "./no-enabled-rules-notice";
 import { notifyZeroMatchRules } from "./zero-match-notice";
 import { writeTextFile as ipcWriteTextFile } from "./text-file-ipc";
@@ -139,7 +140,7 @@ export interface AppStateValue {
   outputText: string;
   statusText: string;
   runMask: () => void;
-  clearInput: () => void;
+  clearInputAndOutput: () => void;
   saveOutputToFile: (destPath: string) => Promise<void>;
   copyOutputToClipboard: () => Promise<void>;
 }
@@ -307,6 +308,30 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
 
   const activeProfileId = profiles.find((p) => p.isActive)?.id ?? null;
   const findNameById = (id: string): string | undefined => profiles.find((p) => p.id === id)?.name;
+
+  // 「クリア」を押した回数(理由はmask-run-handlers.ts)。
+  const clearCount = useRef(0);
+  const maskRunHandlers = createMaskRunHandlers(
+    {
+      activeProfile: profiles.find((p) => p.isActive),
+      inputText,
+      getRules: async (profileName) => (await ipcGetProfile(profileName)).rules,
+      mask: maskText,
+      clearMappings: ipcClearMappings,
+      setInputText,
+      setOutputText,
+      setStatusText,
+      notifyResult: (rules, matchCounts) => {
+        notifyNoEnabledRules(rules);
+        notifyZeroMatchRules(matchCounts);
+      },
+      showError: (error) => {
+        console.error("mask_text failed", error);
+        toast.error("マスク実行に失敗しました");
+      },
+    },
+    clearCount
+  );
 
   const value = useMemo<AppStateValue>(
     () => ({
@@ -483,38 +508,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       setInputText,
       outputText,
       statusText,
-      runMask: async () => {
-        const activeProfile = profiles.find((p) => p.isActive);
-        if (!activeProfile) return;
-        try {
-          const detail = await ipcGetProfile(activeProfile.name);
-          const { text, matchCounts } = await maskText(
-            activeProfile.id,
-            activeProfile.name,
-            detail.rules,
-            inputText
-          );
-          const totalMatches = matchCounts.reduce((sum, m) => sum + m.count, 0);
-          setOutputText(text);
-          setStatusText(
-            `アクティブプロファイル: ${activeProfile.name} ・ 直近のマスク実行でマッピング${totalMatches}件を置換`
-          );
-          notifyNoEnabledRules(detail.rules);
-          notifyZeroMatchRules(matchCounts);
-        } catch (error) {
-          console.error("mask_text failed", error);
-          toast.error("マスク実行に失敗しました");
-          setStatusText(`アクティブプロファイル: ${activeProfile.name} ・ マスク実行に失敗しました`);
-        }
-      },
-      clearInput: () => {
-        setInputText("");
-        // マスク実行のたびに蓄積する対応表(実在の機微情報を保持)を、クリア操作に
-        // 合わせて破棄する。失敗しても致命的ではないため(プロセス内メモリの
-        // 後始末のみ)トーストは出さない。
-        const activeProfile = profiles.find((p) => p.isActive);
-        if (activeProfile) ipcClearMappings(activeProfile.id).catch(() => {});
-      },
+      runMask: maskRunHandlers.runMask,
+      clearInputAndOutput: maskRunHandlers.clearInputAndOutput,
       saveOutputToFile: (destPath) =>
         reportRustErrorAndRethrow("ファイルへの保存に失敗しました", async () => {
           await ipcWriteTextFile(destPath, outputText);

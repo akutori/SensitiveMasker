@@ -71,7 +71,10 @@ function DemoScreen(props: { initialProfiles: ProfileOption[]; zeroMatchRuleName
             (props.zeroMatchRuleNames ?? []).map((ruleName) => ({ ruleName, count: 0 }))
           );
         }}
-        onClear={() => setInputText("")}
+        onClear={() => {
+          setInputText("");
+          setOutputText("");
+        }}
         outputText={outputText}
         onSaveToFile={() => console.log("save to file")}
         onCopyToClipboard={() => console.log("copy to clipboard")}
@@ -156,6 +159,34 @@ export const NoEnabledRulesWarning: Story = {
     await userEvent.click(await screen.findByRole("button", { name: "マスク実行 ->" }));
     const message = await screen.findByText(/有効なルールが1件もないため、入力はマスクされず、そのまま出力されています/);
     await expect(message).toBeInTheDocument();
+  },
+};
+
+// 入力欄・出力欄の順に、Monacoが描画している文字列を返す(空白は、描画上のノーブレークスペースを戻す)。
+function editorTexts(canvasElement: HTMLElement): string[] {
+  return Array.from(canvasElement.querySelectorAll(".view-lines"), (lines) =>
+    (lines.textContent ?? "").replace(/\u00a0/g, " ")
+  );
+}
+
+// 「クリア」は、入力欄と出力欄の両方を空にする。
+export const ClearEmptiesBothEditors: Story = {
+  args: Default.args,
+  render: () => <DemoScreen initialProfiles={PROFILES} />,
+  play: async ({ canvas, canvasElement }) => {
+    await userEvent.click(await canvas.findByRole("button", { name: "マスク実行 ->" }));
+    await waitFor(
+      () => {
+        const [input, output] = editorTexts(canvasElement);
+        expect(input).toContain("0120-000-000");
+        expect(output).toContain("__MASK_TEL_1");
+      },
+      { timeout: 10000 }
+    );
+
+    await userEvent.click(canvas.getByRole("button", { name: "クリア" }));
+
+    await waitFor(() => expect(editorTexts(canvasElement)).toEqual(["", ""]));
   },
 };
 

@@ -305,7 +305,7 @@ function MainRoute() {
           }
         }}
         onMaskExecute={appState.runMask}
-        onClear={appState.clearInput}
+        onClear={appState.clearInputAndOutput}
         outputText={appState.outputText}
         onSaveToFile={async () => {
           const destPath = await saveFileDialog({ defaultPath: "masked.txt" });
