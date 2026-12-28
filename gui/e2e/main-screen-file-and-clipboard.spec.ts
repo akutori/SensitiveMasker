@@ -23,6 +23,10 @@
 
 import { execFileSync } from "node:child_process";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+// このパッケージはESモジュールのため、__dirnameは自分で定義する(wdio.conf.tsと同じ)。
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const MASKER_CLI_PATH = path.resolve(__dirname, "../../target/debug/masker.exe");
 
